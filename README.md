@@ -22,8 +22,9 @@ Ross Carbonite switcher. Other gear is a welcome contribution.
 
 ## Get it
 
-- **Signed app:** [download from Surface Collective](https://updates.surface-collective.co/spotter/Spotter.zip).
+- **Signed app:** download it from **[surface-collective.co/spotter](https://surface-collective.co/spotter)**.
   It's notarized by Apple and keeps itself up to date. Then follow [docs/install.md](docs/install.md).
+  Each version is also listed under [Releases](https://github.com/Surface-Collective-Co/spotter/releases).
 - **From the source:** see Build below. Copies you build yourself don't update themselves.
 
 Want help putting Spotter, cameras or a livestream into your church?
@@ -51,8 +52,8 @@ run on the internet, so the church network needs no changes. See [relay/README.m
 ### Making your own signed releases (optional)
 
 `scripts/release.sh` and `scripts/publish-updates.sh` build, sign, notarize and publish a release
-with its own update feed. They read your settings from `~/.config/spotter/release.env`
-(start from `scripts/release.env.example`).
+with its own update feed, and `scripts/github-release.sh` adds it to GitHub Releases. They read
+your settings from `~/.config/spotter/release.env` (start from `scripts/release.env.example`).
 
 ## Contributing
 
@@ -68,6 +69,6 @@ and share it under the [PolyForm Noncommercial License](LICENSE).
 [Surface Collective](https://surface-collective.co). Because of that limit Spotter is "source
 available", not "open source" in the official sense.
 
-Copyright Surface Collective. "Spotter" and the app icon identify Surface Collective's builds; if you
+Copyright Surface Collective Corporation. "Spotter" and the app icon identify Surface Collective's builds; if you
 share your own build, please give it a different name and icon. Parts made by others are listed in
 [NOTICE.md](NOTICE.md).

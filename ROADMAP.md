@@ -11,12 +11,6 @@
 - Frozen previews stop follow motion. If Spotter loses a selected person, it waits for the volunteer to pick again or return to automatic selection.
 - Saved-shot moves use camera position to confirm arrival. A camera going on air interrupts an automatic preset move, and the switcher asks for confirmation before taking an unverified camera shot.
 
-## Rehearse at a real church
-
-- Confirm each Marshall model, lens, control address and video stream. Check framing on the longest lens, including gentle on-air follow.
-- Match camera inputs to tally on the Carbonite. Run a cut and a dissolve while a camera is going to a saved shot, and confirm both ends of the transition stay steady. Pull a camera's network cable during rehearsal and verify its preview and follow status recover.
-- Save band, leader, room and pulpit shots with the team. Rehearse each camera job and the handoff from Spotter to the hardware joystick.
-
 ## Service tools
 
 - **Pre-service.** Check live video, position, saved shots and preview tally. The service timeline records connection changes, joystick takeovers and camera-job problems.
@@ -25,7 +19,7 @@
 - **Speaker continuity.** Reacquire a selected speaker with local appearance matching and a calibrated stage area. Rehearse with similar clothing, crossings and temporary occlusion.
 - **Run of show.** Import a Planning Center plan or link cue rows to ProPresenter slides. Run or skip the next cue from the main window. Verify provider setup with real service data.
 
-## Next: Shots and Moves (decided 2026-12-10)
+## Shots and Moves
 
 - **Shot:** a still framing that holds (pulpit centred, worship leader's spot). **Move:** a start
   and end framing played over a set time with gentle ease in and out (pan, push in, pull out).

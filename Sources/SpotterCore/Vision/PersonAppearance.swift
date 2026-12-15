@@ -5,7 +5,7 @@ import Foundation
 /// A lightweight colour signature of a person's upper body (clothing & brightness),
 /// sampled from the middle of their box so background walls don't pollute it. The top and
 /// bottom halves are kept apart, so a dark jacket over a white shirt doesn't look the same as
-/// a white shirt with dark trousers: on real church pictures (2026-12-13) that halved the times
+/// a white shirt with dark trousers: on real church pictures that halved the times
 /// two different people looked alike.
 public struct AppearanceSignature: Equatable, Sendable {
     /// 24 normalised bins (8 red + 8 green + 8 blue) for each part of the torso crop, top first.

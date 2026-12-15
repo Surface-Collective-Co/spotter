@@ -71,7 +71,7 @@ public struct BodyPoints: Equatable, Sendable {
 /// none were found) and smoothed over time. This is what framing measures against: "cut at the
 /// waist" means a point a known distance below the neck.
 ///
-/// Proportions measured on real church pictures (2026-12-13), in torso lengths (neck to hips): the
+/// Proportions measured on real church pictures, in torso lengths (neck to hips): the
 /// upper-body box starts 0.65 above the neck and ends 0.93 below it; the nose is 0.36 above the
 /// neck; the shoulders are 0.62 wide.
 public struct BodyMeasure: Equatable, Sendable {

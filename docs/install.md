@@ -4,8 +4,7 @@ You need a Mac (Apple silicon, macOS 14 or newer) on the same network as the cam
 switcher. Spotter works with PTZ cameras that take VISCA over IP and send RTSP video (it was built
 on Marshall cameras), and optionally a Ross Carbonite switcher.
 
-1. Download the newest signed copy from Surface Collective,
-   **https://updates.surface-collective.co/spotter/Spotter.zip**, and double-click it.
+1. Download the newest signed copy from **https://surface-collective.co/spotter** and double-click it.
    (Or build your own from the source: see the README.)
 2. Drag **Spotter** into the **Applications** folder.
 3. Open it. The signed copy is checked by Apple, so it opens like any app.

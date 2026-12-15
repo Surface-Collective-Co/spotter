@@ -77,7 +77,7 @@ public struct PlaceProposal: Codable, Identifiable, Hashable, Sendable {
 /// Places saved to a file, to bring a room map from one Mac to another.
 public struct PlacesFile: Codable, Sendable {
     public var version: Int
-    /// Where the places came from, e.g. "Sunday service, 13 December 2026".
+    /// Where the places came from, e.g. "Sunday service, 4 January 2026".
     public var source: String
     public var places: [PlaceProposal]
 

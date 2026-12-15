@@ -52,7 +52,7 @@ public struct CameraProfile: Equatable, Sendable {
         return sign * (best + 1)
     }
 
-    /// Marshall CV630-IP, measured on three real cameras (firmware VCAS209, 2026-12-10).
+    /// Marshall CV630-IP, measured on three real cameras (firmware VCAS209).
     /// Speeds don't change with zoom. Moves use pan steps up to 14, tilt up to 14 and zoom
     /// speeds 0-3: faster steps are uneven and Moves are meant to be gentle.
     public static let marshallCV630 = CameraProfile(

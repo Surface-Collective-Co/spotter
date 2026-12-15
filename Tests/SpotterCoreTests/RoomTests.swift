@@ -45,7 +45,7 @@ final class RoomLearnerTests: XCTestCase {
     }
 
     func testSlightlyDifferentFramingsOfOneSpotAreOnePlace() {
-        // A real church camera, 2026-12-13: four close-ups of the pulpit a degree or two apart.
+        // From a real camera: four close-ups of the pulpit a degree or two apart.
         let a = PTZPosition(pan: -5349, tilt: -352, zoom: 11273), b = PTZPosition(pan: -5533, tilt: -402, zoom: 10445)
         let c = PTZPosition(pan: -6061, tilt: -431, zoom: 10504)
         // The worship leader, near the pulpit but framed much tighter, stays its own place.
