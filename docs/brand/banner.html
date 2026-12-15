@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Source of banner.png (README) and social.png (the picture shown when the project is shared).
+     Open it in a browser as is for the banner, or with ?social for the share picture.
+     Redraw both with scripts/make-banner.sh. The icon is the app's own (scripts/make-icon.swift draws it). -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Spotter banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800&display=block" rel="stylesheet">
+<style>
+  :root { --amber: #f5b34a; --white: #ebebeb; }
+  * { box-sizing: border-box; margin: 0 }
+  html, body { background: transparent }
+  .card { position: relative; width: 1280px; height: 400px; overflow: hidden; border-radius: 28px;
+    background: linear-gradient(#292b36, #0f1114); font-family: Inter, system-ui, sans-serif; color: var(--white) }
+  .words { position: absolute; left: 72px; top: 50%; transform: translateY(-50%); width: 610px }
+  h1 { font-size: 104px; font-weight: 800; letter-spacing: -.028em; line-height: 1 }
+  .tag { margin-top: 20px; font-size: 31px; font-weight: 500; line-height: 1.32; letter-spacing: -.012em; color: #d3d6de }
+  .small { margin-top: 26px; font-size: 19px; font-weight: 600; color: var(--amber) }
+  svg { position: absolute; right: 0; top: 0; height: 400px; width: 600px }
+  .social .card { height: 640px; border-radius: 0 }
+  .social .words { width: 640px }
+  .social h1 { font-size: 124px }
+  .social .tag { font-size: 37px }
+  .social .small { font-size: 23px }
+  .social svg { height: 640px; width: 600px }
+</style>
+<body>
+<div class="card">
+  <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true" overflow="visible">
+    <defs>
+      <radialGradient id="light" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#f5b34a" stop-opacity=".20"/><stop offset="1" stop-color="#f5b34a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="290" cy="200" rx="310" ry="250" fill="url(#light)"/>
+    <!-- The team on stage, quiet in the background -->
+    <g fill="#5a5e6d" opacity=".7">
+      <circle cx="66" cy="196" r="24"/><rect x="18" y="226" width="96" height="76" rx="38"/>
+      <circle cx="514" cy="196" r="24"/><rect x="466" y="226" width="96" height="76" rx="38"/>
+    </g>
+    <!-- The app icon, with a hairline so its dark tile stands off the dark background -->
+    <image href="../../App/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png" x="100" y="10" width="380" height="380"/>
+    <rect x="137.1" y="47.1" width="305.8" height="305.8" rx="68.7" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
+  </svg>
+  <div class="words">
+    <h1>Spotter</h1>
+    <p class="tag">A steady church livestream,<br>even with a small team.</p>
+    <p class="small">Free for churches &nbsp;·&nbsp; Mac app</p>
+  </div>
+</div>
+<script>if (location.search === "?social") document.body.className = "social";</script>
+</body>
+</html>
