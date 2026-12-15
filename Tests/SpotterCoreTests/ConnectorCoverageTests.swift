@@ -24,6 +24,7 @@ final class ConnectorCoverageTests: XCTestCase {
             ("ClaudeConfig", ClaudeConfig()),
             ("CompanionConfig", settings.companion),
             ("LearnConfig", LearnConfig()),
+            ("DiscoveryConfig", DiscoveryConfig()),
         ]
         return samples.flatMap { type, value in
             Mirror(reflecting: value).children.compactMap { $0.label.map { "\(type).\($0)" } }

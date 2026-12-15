@@ -39,9 +39,12 @@ struct CamerasSetup: View {
                     .fixedSize()
                     Spacer()
                 }
-                .padding(8)
+                .padding(.horizontal, 8)
+
+                FindDevicesPanel(selection: $selection)
+                    .padding(8)
             }
-            .frame(minWidth: 200, maxWidth: 280)
+            .frame(minWidth: 220, maxWidth: 320)
 
             Group {
                 if let id = selection, let c = model.camera(id) {
@@ -56,6 +59,57 @@ struct CamerasSetup: View {
             .frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear { if selection == nil { selection = model.settings.cameras.first?.id } }
+    }
+}
+
+/// Auto-find: a button to look around the network and a short list of what turned up.
+struct FindDevicesPanel: View {
+    @Environment(AppModel.self) private var model
+    @Binding var selection: UUID?
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            HStack {
+                Button {
+                    Task { await model.findDevices() }
+                } label: {
+                    Label(model.scanningNetwork ? "Looking…" : "Find devices", systemImage: "dot.radiowaves.left.and.right")
+                }
+                .disabled(model.scanningNetwork)
+                if model.scanningNetwork { ProgressView().controlSize(.small) }
+                Spacer()
+            }
+            if let note = model.lastScanNote {
+                Text(note).font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(model.discoveredDevices) { d in
+                HStack(spacing: 6) {
+                    Image(systemName: d.kind == .camera ? "video" : "rectangle.connected.to.line.below")
+                        .foregroundStyle(Palette.muted)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(d.kind == .camera ? "Camera" : "Switcher").font(.caption).bold()
+                        Text(d.host).font(.caption2).foregroundStyle(Palette.muted)
+                    }
+                    Spacer()
+                    if model.alreadyAdded(d) {
+                        Text("Added").font(.caption2).foregroundStyle(Palette.muted)
+                    } else {
+                        Button("Add") {
+                            _ = model.addFoundDevice(d)
+                            if d.kind == .camera { selection = model.settings.cameras.last?.id }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            Toggle("Look each time Spotter starts", isOn: Binding(
+                get: { model.settings.discovery.scanOnLaunch },
+                set: { model.setScanOnLaunch($0) }))
+                .font(.caption).toggleStyle(.checkbox)
+        }
     }
 }
 
@@ -108,6 +162,11 @@ struct CameraEditor: View {
                         .onSubmit { model.updateCamera(camera, restart: true) }
                     SecureField("Camera password", text: $password)
                         .onSubmit { model.setPassword(password, for: camera.id) }
+                    if model.isOnFactoryPassword(camera.id) {
+                        Label("Still on the factory password. It works, but anyone on the network can reach this camera until the church changes it on the camera and types the new one here.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 } header: { Text("Connection") } footer: {
                     Text("Spotter tries Marshall's usual video addresses and factory logins on its own. Only type a login if someone changed it.")
                 }
@@ -867,6 +926,7 @@ struct HelpPage: View {
                 help("Shots and framing", "Setup → Camera jobs: for each part of the service, a following camera has a shot (Headshot, Close = chest up, Medium = waist up, Cowboy = mid-thigh up, Full = head to toe, or Wide), a headroom choice and where the person sits. Spotter finds the person's neck, shoulders and hips, so “waist up” really cuts at the waist. Automatic placement leaves room on the side they're facing once they've faced that way for a couple of seconds. Use Close sparingly, for singers and speakers.")
                 help("People who move around", "The shot you choose is the tightest Spotter will go. If the person paces or walks across the stage, Spotter widens the shot by one size, or three if they keep roaming, so they stay comfortably in it, then eases back in once they've settled for a while. Every move eases in and out gently, like a good operator on the joystick.")
                 help("Learn mode", "Press Learn at the top before a service and turn on “Watch the operators”. Spotter keeps its hands off every camera and the switcher, and notes how the volunteers run them, with pictures. Keep pressing the service moments as usual, so it knows which part of the service each shot belongs to. Turn it off afterwards (it also stops after 4 hours): Spotter writes two reports, a direct one for leaders and a gentle one to share with volunteers, and never names anyone. It learns only from the good choices: with “Let Spotter change framing and timing” on, it updates the shot, headroom and placement of cameras set to follow, and the worship hold time, each with Undo. The shots the operators kept coming back to show as shot styles, with Save as shot or Save as move. “Learn quietly” also learns whenever a camera is run by hand during a normal service.")
+                help("Finding cameras and switchers", "Setup → Cameras → Find devices looks around your network and lists the cameras and the Ross switcher it finds. Press Add on one and Spotter connects it, trying the makers' factory logins so it works even if no password has been set. If a camera is still on its factory password, Spotter shows an orange note (and tells Claude) so the church knows it can be changed — it keeps working either way. Spotter also has a quiet look each time it starts; you can turn that off. Claude can do all of this too: ask it to find devices and add one.")
                 help("When a camera is on air", "If a camera is on the screen, Spotter only makes small, slow corrections and never jumps to another shot. Shot changes wait until the camera is off air.")
                 help("Joysticks still work", "If someone moves a camera with the joystick, Spotter notices and leaves that camera alone for a few seconds. “Pause this camera” stops Spotter on it until you press “Let Spotter drive”. The “Hands Off” mode lets go of every camera.")
                 help("Seeing the cameras", "The cameras resize to fit the window. To look at one camera big, pick it along the top (next to Setup) or click the arrows in its corner; the others stay small down the side. “All cameras” or Esc goes back.")

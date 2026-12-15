@@ -73,6 +73,11 @@ final class AppModel {
     private(set) var isSendingSwitcherCommand = false
     private(set) var findingStream: Set<UUID> = []
     private(set) var findResults: [UUID: String] = [:]
+    /// Network auto-find.
+    private(set) var discoveredDevices: [FoundDevice] = []
+    private(set) var scanningNetwork = false
+    private(set) var lastScanRange: String?
+    private(set) var lastScanNote: String?
     /// Refreshed with the pictures, so the screen notices tally starting or stopping.
     private(set) var tallyIsReceiving = false
     private(set) var suggestedInput: Int?
@@ -225,6 +230,9 @@ final class AppModel {
         }
         for c in settings.cameras where c.kind == .network && !c.host.isEmpty && c.streamURL.isEmpty {
             findStream(for: c.id)
+        }
+        if settings.discovery.scanOnLaunch {
+            Task { await findDevices() }
         }
     }
 
@@ -407,6 +415,7 @@ final class AppModel {
     func removeCamera(_ id: UUID) {
         operators.removeValue(forKey: id)?.stop()
         settings.cameras.removeAll { $0.id == id }
+        settings.factoryPasswordCameras.remove(id.uuidString)
         PasswordStore.setPassword(nil, for: id.uuidString)
         save()
     }
@@ -415,6 +424,11 @@ final class AppModel {
 
     func setPassword(_ p: String, for id: UUID) {
         PasswordStore.setPassword(p, for: id.uuidString)
+        // A password someone typed isn't the factory one, so clear the note (unless it is a factory one).
+        if !DefaultCredentials.isFactoryCameraLogin(user: camera(id)?.username, password: p),
+           settings.factoryPasswordCameras.remove(id.uuidString) != nil {
+            save()
+        }
         if let c = camera(id) { restartOperator(c) }
     }
 
@@ -586,12 +600,77 @@ final class AppModel {
                     cam.username = u
                     PasswordStore.setPassword(f.password, for: id.uuidString)
                 }
+                // Note when it only connected because the device is still on its factory login.
+                if DefaultCredentials.isFactoryCameraLogin(user: f.user, password: f.password) {
+                    settings.factoryPasswordCameras.insert(id.uuidString)
+                } else {
+                    settings.factoryPasswordCameras.remove(id.uuidString)
+                }
                 findResults[id] = "Found the video (\(f.codec == .h264 ? "H.264" : "H.265"))."
                 updateCamera(cam, restart: true)
             case .failure(let e):
                 findResults[id] = e.errorDescription ?? "Couldn't find the video."
             }
         }
+    }
+
+    // MARK: - Finding devices on the network
+
+    /// Looks around the Mac's network for cameras and switchers and keeps the found list fresh.
+    func findDevices() async {
+        guard !scanningNetwork else { return }
+        let (hosts, range, selfIP) = LocalNetwork.subnetHosts()
+        guard !hosts.isEmpty else {
+            lastScanNote = "Couldn't work out this Mac's network, so there's nothing to look through."
+            return
+        }
+        scanningNetwork = true
+        lastScanRange = range
+        lastScanNote = "Looking through \(hosts.count) addresses on your network…"
+        let found = await DeviceScanner(prober: NWPortProber()).scan(hosts: hosts)
+        scanningNetwork = false
+        discoveredDevices = found
+        let fresh = found.filter { !alreadyAdded($0) }.count
+        if found.isEmpty {
+            lastScanNote = "No cameras or switchers answered on your network\(selfIP.map { " (this Mac is \($0))" } ?? "")."
+        } else {
+            lastScanNote = "Found \(found.count) device\(found.count == 1 ? "" : "s")"
+                + (fresh == 0 ? ", all already added." : ", \(fresh) new.")
+        }
+    }
+
+    /// Adds a found device and connects it, trying the factory login so it works with no password set.
+    @discardableResult
+    func addFoundDevice(_ d: FoundDevice) -> String {
+        if alreadyAdded(d) { return "\(d.name) is already set up." }
+        switch d.kind {
+        case .camera:
+            let used = Set(settings.cameras.compactMap { $0.switcherInput })
+            let nextInput = (1...64).first { !used.contains($0) }
+            let n = settings.cameras.count + 1
+            var cam = CameraConfig(name: "Camera \(n)", host: d.host,
+                                   viscaPort: d.viscaPort ?? Int(ViscaIP.defaultPort), switcherInput: nextInput)
+            cam.kind = .network
+            settings.cameras.append(cam)
+            save()
+            startOperator(cam)
+            applyMode()
+            findStream(for: cam.id)   // tries the factory logins; flags a factory password if that's what works
+            return "Added \(cam.name) at \(d.host) and looking for its video and login now."
+        case .switcher:
+            var s = settings.switcher
+            s.host = d.host
+            s.port = d.controlPort ?? Int(RossTalk.defaultPort)
+            s.enabled = true
+            updateSwitcher(s)
+            return "Set the switcher to \(d.host) and turned it on."
+        }
+    }
+
+    func setScanOnLaunch(_ on: Bool) {
+        guard settings.discovery.scanOnLaunch != on else { return }
+        settings.discovery.scanOnLaunch = on
+        save()
     }
 
     /// Asks the camera a harmless question to see if control works.

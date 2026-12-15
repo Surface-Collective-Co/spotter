@@ -1,0 +1,225 @@
+import Foundation
+#if canImport(Network)
+import Network
+#endif
+
+/// A camera or switcher Spotter found by looking around the local network.
+public struct FoundDevice: Codable, Identifiable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case camera, switcher }
+    public var kind: Kind
+    public var host: String
+    /// A friendly label, e.g. "Camera at 192.168.1.42".
+    public var name: String
+    /// Plain words about how it answered, e.g. "answers video on port 8557".
+    public var detail: String
+    /// For a camera: the control port to try (VISCA over IP).
+    public var viscaPort: Int?
+    /// For a switcher: the RossTalk control port.
+    public var controlPort: Int?
+
+    public var id: String { "\(kind.rawValue)@\(host)" }
+
+    public init(kind: Kind, host: String, name: String, detail: String,
+                viscaPort: Int? = nil, controlPort: Int? = nil) {
+        self.kind = kind; self.host = host; self.name = name; self.detail = detail
+        self.viscaPort = viscaPort; self.controlPort = controlPort
+    }
+}
+
+/// Factory logins that ship on devices and that many churches never change. These come straight
+/// from the makers' manuals, so they are public knowledge, not secrets. Spotter tries them so it
+/// can connect on its own when nothing has been changed.
+public enum DefaultCredentials {
+    /// Marshall PTZ cameras (newest firmware first).
+    public static let cameraLogins: [(user: String, password: String)] = [("admin", "9999"), ("admin", "admin")]
+
+    /// Is this the login a camera ships with (so it should be flagged as still on the factory password)?
+    public static func isFactoryCameraLogin(user: String?, password: String?) -> Bool {
+        guard let user, let password else { return false }
+        return cameraLogins.contains { $0.user == user && $0.password == password }
+    }
+}
+
+/// Can something answer on this TCP port? Kept behind a protocol so `DeviceScanner` can be tested
+/// with a fake network instead of real sockets.
+public protocol PortProber: Sendable {
+    func answers(host: String, port: UInt16, timeoutMs: Int) async -> Bool
+}
+
+/// Looks for cameras and switchers by knocking on the ports they answer on. Pure logic over a
+/// `PortProber`, so the network stays out of it and it can be unit-tested.
+public struct DeviceScanner: Sendable {
+    /// Ports a Marshall camera serves RTSP video on (most common first).
+    public static let cameraPorts: [UInt16] = [8557, 554, 8554, 8556]
+    /// Ross RossTalk control port.
+    public static let switcherPort: UInt16 = 7788
+    /// VISCA-over-IP control port a found camera will use.
+    public static let cameraControlPort = Int(ViscaIP.defaultPort)
+
+    let prober: PortProber
+    public init(prober: PortProber) { self.prober = prober }
+
+    /// Knocks on every host's camera and switcher ports (bounded so it never floods the network)
+    /// and returns what answered, cameras and switchers, in address order.
+    public func scan(hosts: [String], timeoutMs: Int = 500, concurrency: Int = 48) async -> [FoundDevice] {
+        struct Probe: Sendable { let host: String; let port: UInt16; let isCamera: Bool }
+        var probes: [Probe] = []
+        for h in hosts {
+            probes.append(Probe(host: h, port: Self.switcherPort, isCamera: false))
+            for p in Self.cameraPorts { probes.append(Probe(host: h, port: p, isCamera: true)) }
+        }
+
+        var cameraHits: [String: Set<UInt16>] = [:]
+        var switcherHits: Set<String> = []
+        let prober = self.prober
+        let window = max(1, concurrency)
+        var i = 0
+        while i < probes.count {
+            let slice = Array(probes[i ..< min(i + window, probes.count)])
+            let answers = await withTaskGroup(of: (Probe, Bool).self) { group -> [(Probe, Bool)] in
+                for pr in slice {
+                    group.addTask { (pr, await prober.answers(host: pr.host, port: pr.port, timeoutMs: timeoutMs)) }
+                }
+                var out: [(Probe, Bool)] = []
+                for await a in group where a.1 { out.append(a) }
+                return out
+            }
+            for (pr, _) in answers {
+                if pr.isCamera { cameraHits[pr.host, default: []].insert(pr.port) }
+                else { switcherHits.insert(pr.host) }
+            }
+            i += window
+        }
+
+        var devices: [FoundDevice] = []
+        for h in hosts.sorted(by: Self.byAddress) {
+            if let ports = cameraHits[h], let best = Self.cameraPorts.first(where: { ports.contains($0) }) {
+                devices.append(FoundDevice(kind: .camera, host: h, name: "Camera at \(h)",
+                                           detail: "answers video on port \(best)", viscaPort: Self.cameraControlPort))
+            }
+            if switcherHits.contains(h) {
+                devices.append(FoundDevice(kind: .switcher, host: h, name: "Switcher at \(h)",
+                                           detail: "answers RossTalk on port \(Self.switcherPort)",
+                                           controlPort: Int(Self.switcherPort)))
+            }
+        }
+        return devices
+    }
+
+    /// Sorts dotted IPv4 addresses the way a person expects (…2 before …10).
+    static func byAddress(_ a: String, _ b: String) -> Bool {
+        func parts(_ s: String) -> [Int] { s.split(separator: ".").map { Int($0) ?? 0 } }
+        return parts(a).lexicographicallyPrecedes(parts(b))
+    }
+}
+
+/// Works out which hosts to probe: the Mac's own IPv4 network.
+public enum LocalNetwork {
+    /// The addresses on the Mac's network to probe (its own left out), a plain-words range, and the
+    /// Mac's own address. Capped so a big network can't make the scan huge.
+    public static func subnetHosts(max: Int = 512) -> (hosts: [String], range: String, selfIP: String?) {
+        guard let (ip, mask) = primaryIPv4() else { return ([], "", nil) }
+        let ipN = toUInt32(ip), maskN = toUInt32(mask)
+        let prefix = maskN.nonzeroBitCount
+        let hostBits = 32 - prefix
+        guard hostBits >= 1, hostBits <= 20 else { return ([], "", ip) }   // /12 and smaller only
+        let total = UInt32(1) << hostBits
+        guard total > 2 else { return ([], "", ip) }
+        let network = ipN & maskN
+        let usable = min(Int(total) - 2, max)
+        var hosts: [String] = []
+        hosts.reserveCapacity(usable)
+        for k in 1 ... usable {
+            let a = network + UInt32(k)
+            if a == ipN { continue }
+            hosts.append(fromUInt32(a))
+        }
+        let range = "\(fromUInt32(network + 1)) – \(fromUInt32(network + UInt32(usable)))"
+        return (hosts, range, ip)
+    }
+
+    static func toUInt32(_ ip: String) -> UInt32 {
+        var out: UInt32 = 0
+        for part in ip.split(separator: ".") { out = (out << 8) | (UInt32(part) ?? 0) }
+        return out
+    }
+    static func fromUInt32(_ n: UInt32) -> String {
+        "\((n >> 24) & 0xff).\((n >> 16) & 0xff).\((n >> 8) & 0xff).\(n & 0xff)"
+    }
+
+    /// The Mac's main IPv4 address and netmask (prefers Ethernet/Wi-Fi), or nil if it can't tell.
+    static func primaryIPv4() -> (ip: String, mask: String)? {
+        #if canImport(Darwin)
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return nil }
+        defer { freeifaddrs(head) }
+        var best: (name: String, ip: String, mask: String)?
+        var ptr: UnsafeMutablePointer<ifaddrs>? = first
+        while let p = ptr {
+            let f = p.pointee
+            ptr = f.ifa_next
+            guard let addr = f.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let flags = Int32(f.ifa_flags)
+            guard (flags & IFF_UP) != 0, (flags & IFF_LOOPBACK) == 0, (flags & IFF_RUNNING) != 0 else { continue }
+            guard let maskAddr = f.ifa_netmask else { continue }
+            let name = String(cString: f.ifa_name)
+            let ip = string(from: addr), mask = string(from: maskAddr)
+            guard !ip.isEmpty, !mask.isEmpty, ip != "0.0.0.0" else { continue }
+            if best == nil || name == "en0" || (name.hasPrefix("en") && best?.name != "en0") {
+                best = (name, ip, mask)
+            }
+        }
+        return best.map { ($0.ip, $0.mask) }
+        #else
+        return nil
+        #endif
+    }
+
+    #if canImport(Darwin)
+    private static func string(from sa: UnsafeMutablePointer<sockaddr>) -> String {
+        var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        var a = sockaddr_in()
+        memcpy(&a, sa, MemoryLayout<sockaddr_in>.size)
+        var addr = a.sin_addr
+        guard inet_ntop(AF_INET, &addr, &buf, socklen_t(INET_ADDRSTRLEN)) != nil else { return "" }
+        return String(cString: buf)
+    }
+    #endif
+}
+
+#if canImport(Network)
+/// Real port prober: opens a quick TCP connection and sees if it comes up.
+public struct NWPortProber: PortProber {
+    public init() {}
+
+    public func answers(host: String, port: UInt16, timeoutMs: Int) async -> Bool {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
+        let conn = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let queue = DispatchQueue(label: "spotter.probe")
+        return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            let settled = OneShot()
+            func finish(_ value: Bool) {
+                guard settled.fire() else { return }
+                conn.cancel()
+                cont.resume(returning: value)
+            }
+            conn.stateUpdateHandler = { state in
+                switch state {
+                case .ready: finish(true)
+                case .failed, .cancelled, .waiting: finish(false)
+                default: break
+                }
+            }
+            queue.asyncAfter(deadline: .now() + .milliseconds(timeoutMs)) { finish(false) }
+            conn.start(queue: queue)
+        }
+    }
+}
+
+/// Lets exactly one caller win a race.
+private final class OneShot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func fire() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
+}
+#endif

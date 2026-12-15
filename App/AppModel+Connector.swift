@@ -296,6 +296,9 @@ extension AppModel {
                 return (m.rawValue, ["headroom": f.headroom.rawValue, "placement": placementName(f.placement)])
             })
             out["settings"] = cameraSettings(c)
+            if isOnFactoryPassword(c.id) {
+                out["on_factory_password"] = "Connected with the factory password, still unchanged. Anyone on the network can reach it until the church changes it."
+            }
             if let p = snap?.recentPosition ?? snap?.position { out["pointing"] = CameraUnits.describe(p) }
             if let no = refusal(c) { out["why_claude_cant_move_it"] = no }
             return out
@@ -326,6 +329,15 @@ extension AppModel {
                 },
             ] as [String: Any],
             "not_through_claude": ConnectorCoverage.notThroughClaude,
+            "found_on_network": [
+                "scanning": scanningNetwork,
+                "note": lastScanNote ?? "No look around the network yet.",
+                "scans_on_start": settings.discovery.scanOnLaunch,
+                "devices": discoveredDevices.map { d in
+                    ["kind": d.kind == .camera ? "camera" : "switcher", "address": d.host,
+                     "detail": d.detail, "already_added": alreadyAdded(d)] as [String: Any]
+                },
+            ] as [String: Any],
             "cameras": cams,
             "rule": "Claude may move a real camera only when no camera is live on the screen, rehearsal is off, and nobody is steering it.",
         ]

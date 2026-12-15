@@ -35,6 +35,9 @@ public enum ConnectorCoverage {
         "SpotterSettings.learn": .tool("learn_mode"),
         "LearnConfig.quietLearning": .tool("learn_mode"),
         "LearnConfig.adoptChanges": .tool("learn_mode"),
+        "SpotterSettings.discovery": .tool("find_devices"),
+        "DiscoveryConfig.scanOnLaunch": .tool("find_devices"),
+        "SpotterSettings.factoryPasswordCameras": .internalOnly,
 
         // Each camera
         "CameraConfig.id": .internalOnly,
