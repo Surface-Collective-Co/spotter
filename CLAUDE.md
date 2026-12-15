@@ -35,7 +35,8 @@ for church volunteers.
 - Settings decoding must stay forgiving (new fields get defaults); there is a test.
 - Never move real cameras from a session without the owner's OK and nobody using them.
 - Releases: `scripts/release.sh` (Release build signed with a Developer ID, notarized; build number =
-  commit count + 200) and `scripts/publish-updates.sh` (copies it and the relay to an update server). Both read
+  commit count + 200) and `scripts/publish-updates.sh` (copies it and the relay to an update server).
+  `scripts/github-release.sh` adds the same build to GitHub Releases. They read
   `~/.config/spotter/release.env` (outside the repo; see `scripts/release.env.example`). Only release
   builds get an update feed (`SPOTTER_FEED_URL` / `SPOTTER_UPDATE_PUBLIC_KEY` build settings); copies
   built from the source never update themselves.
@@ -45,7 +46,6 @@ for church volunteers.
   serve dist/release with `python3 -m http.server`, run the app with
   `SPOTTER_UPDATE_FEED=<feed URL>` (it checks 3 s after launch). Test copies with `SPOTTER_SETTINGS`
   never update unless `SPOTTER_UPDATE_FEED` is set.
-- `package.json` is empty on purpose (a deploy tool runs `npm install`).
 - Phone companion + Claude connector: Setup → Phone. Phones pair with a one-time 6-digit code; Claude signs in
   (OAuth, DCR, PKCE) with a one-time connect code from the Mac or a paired phone. Through a relay the public
   address is `<relay>/s/<site>/` (connector: `…/mcp`).

@@ -72,7 +72,7 @@ public struct ProgramMatcher: Sendable {
     /// When no camera is even this similar, something else is on the screen.
     public var otherScore = 0.35
     /// Which square's score counts, from the worst (0) to the best (1). The 70% mark ignores
-    /// squares covered by lyrics or a caption: tested on real 2026-12-13 church pictures with lyrics
+    /// squares covered by lyrics or a caption: tested on real church pictures with lyrics
     /// drawn over the bottom third, it named the right camera 573 times in 574 and never a wrong one.
     public var cellRank = 0.7
     /// Readings in a row needed before what's on air changes (at 4 a second, half a second).

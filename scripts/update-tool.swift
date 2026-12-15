@@ -1,6 +1,6 @@
 // Spotter release helper: the update signing key, signatures and the update feed (appcast).
 //   swift scripts/update-tool.swift keygen            make the signing key (once, on the release Mac)
-//   swift scripts/update-tool.swift pubkey            print the public half (goes in project.yml)
+//   swift scripts/update-tool.swift pubkey            print the public half (goes in release.env)
 //   swift scripts/update-tool.swift appcast <zip> <version> <build> <download-url> <out.xml> [min-macOS]
 // The private key lives outside the repo, in ~/.config/spotter/update-signing-key (or
 // $SPOTTER_UPDATE_KEY). Spotter checks every update against the public key before installing it
