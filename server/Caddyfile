@@ -1,0 +1,24 @@
+:80 {
+	# Spotter relay: phones and Claude reaching a church's Spotter Mac. Long waits are normal here.
+	@relay path /relay/* /s/* /.well-known/oauth-protected-resource/s/* /.well-known/oauth-authorization-server/s/* /.well-known/openid-configuration/s/*
+	handle @relay {
+		reverse_proxy spotter-relay:8080 {
+			flush_interval -1
+			transport http {
+				read_timeout 60s
+				write_timeout 60s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		# The feed, version file and "latest" zip must always be fresh; versioned zips never change.
+		@fresh path *.xml *.json /spotter/Spotter.zip
+		header @fresh Cache-Control "no-cache, max-age=0"
+		@versioned path_regexp ^/spotter/Spotter-.+-[0-9]+\.zip$
+		header @versioned Cache-Control "public, max-age=31536000, immutable"
+		respond / "Spotter updates" 200
+		file_server
+	}
+}

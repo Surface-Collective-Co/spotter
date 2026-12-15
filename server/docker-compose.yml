@@ -1,0 +1,30 @@
+# A Spotter update server and relay, for a Linux box with Docker behind your own HTTPS front door
+# (which forwards to port 8131). Put there by scripts/publish-updates.sh, which sets PUBLIC_BASE
+# (the public address) and RELAY_REGISTRATION (once: the first Spotter only; closed; or open).
+#   spotter-updates: plain files (the app's updates), and the front door for the relay paths.
+#   spotter-relay:   lets phones and Claude reach a Spotter Mac on a church network (relay/relay.mjs).
+services:
+  spotter-updates:
+    image: caddy:2-alpine
+    container_name: spotter-updates
+    restart: unless-stopped
+    ports:
+      - "8131:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./public:/srv:ro
+    depends_on:
+      - spotter-relay
+  spotter-relay:
+    image: node:22-alpine
+    container_name: spotter-relay
+    restart: unless-stopped
+    command: ["node", "/app/relay.mjs"]
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      PUBLIC_BASE: ${PUBLIC_BASE:?set PUBLIC_BASE}
+      REGISTRATION: ${RELAY_REGISTRATION:-once}
+    volumes:
+      - ./relay:/app:ro
+      - ./relay-data:/data

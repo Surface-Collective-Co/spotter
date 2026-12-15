@@ -1,0 +1,7 @@
+.build/
+dist/
+Spotter.xcodeproj/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+.claude/worktrees/

@@ -1,0 +1,100 @@
+# Putting Spotter on the church Mac
+
+You need a Mac (Apple silicon, macOS 14 or newer) on the same network as the cameras and the
+switcher. Spotter works with PTZ cameras that take VISCA over IP and send RTSP video (it was built
+on Marshall cameras), and optionally a Ross Carbonite switcher.
+
+1. Download the newest signed copy from Surface Collective,
+   **https://updates.surface-collective.co/spotter/Spotter.zip**, and double-click it.
+   (Or build your own from the source: see the README.)
+2. Drag **Spotter** into the **Applications** folder.
+3. Open it. The signed copy is checked by Apple, so it opens like any app.
+4. When asked, allow Spotter to find devices on the **local network**. It needs this to reach the
+   cameras and the switcher.
+
+## Updates
+The signed copy keeps itself up to date. Every few hours it checks for a new version, downloads it
+quietly, and installs it the next time Spotter is closed, so an update never interrupts a service.
+A small green note at the top says when one is waiting. **Setup → Help → Check for updates now**
+checks straight away.
+
+## First setup (about 15 minutes)
+1. Click **Setup → Cameras**. Type each camera's address (its IP address, for example
+   `192.168.1.101`). Press **Find the video** and **Check camera control** on each.
+   - If the video isn't found, the camera's login may not be the factory one: type it in.
+   - Marshall cameras send their main video at `rtsp://<address>:8557/h264`. After a Marshall
+     firmware update, use **Reboot** on the camera's web page, or its focus can stay broken.
+2. Set each camera's **Switcher input** (which input it's plugged into on the Carbonite).
+3. Point each camera with the arrows and **Save this view** for the shots you like
+   (for example "Band wide", "Leader", "Room", "Pulpit").
+4. **Setup → Camera jobs**: choose what each camera does in each part of the service.
+5. **Setup → Switcher**: type the Carbonite's address, then follow the tally steps on that page
+   so Spotter knows which camera is on the screen.
+
+## During the service
+Tap the moment (Worship, Preaching, Announcements, Prayer). Click a person in a camera's picture
+to follow them. **Hands Off** lets go of every camera. Joysticks always win.
+
+The **Lyrics** button on the switcher strip mixes Key 1 (the lower-third lyrics) on and off. It
+lights up while the lyrics are showing. If someone turned them on at the switcher panel, the
+first click lights the button to match, and the next click takes them off. A Stream Deck can use
+`/key/1/on`, `/key/1/off` or `/key/1/toggle`. Rename it or change its key under
+**Setup → Switcher → Extra keyers**.
+
+**Moves** are slow camera motions (a push in on the pulpit, a pan across the band) that ease in
+and out. Make them under **Setup → Cameras → (a camera) → Moves**: aim the camera with the arrows
+or the joystick, press **New move from this view** for the start, aim at the end and press **Use
+this view** next to End. Then choose how long it takes and what happens at the end (hold, go back
+and forth, or start over). **Try it** works while the camera is off air. The camera's slowest
+speed (about 1.3° a second turning; its whole zoom range in about 28 seconds) sets how long a move
+can take, so small moves are quick and bigger ones can be slower; Setup shows the range.
+
+Play a move from the camera's **Play a move** menu on the main screen, a Stream Deck
+(`/camera/1/move/Pan%20band`, and `/camera/1/stop`), a run-of-show cue (**Get a move ready**), or a
+mode's camera job (**Play a move**, starting **when it goes live** or **right away**). Spotter never
+jumps a live camera back to a move's start: live, a move plays smoothly from wherever the camera
+is. Pause, the joystick or **Let Spotter drive** stop it.
+
+## Before going live
+
+Open **Service → Pre-service**. Check that each camera has live video and a recent position. Use
+**Check control** to ask for its position, and **Check preview tally** to cue it on the Carbonite's
+preview bus and wait for tally. A saved shot shows a checkmark when the position matches and
+the camera has live video.
+
+Set a recovery wide shot for each mode. If Spotter loses the program camera's picture, speaker,
+or tally, the main window offers recovery. **Prepare recovery wide** requires tally to confirm
+that the camera is off air. **Take recovery wide** requires live video and a matching position.
+
+Use **Rehearsal mode** to record proposed takes and try the switcher buttons with network
+cameras held steady and switcher commands recorded locally. Review events under
+**Service → Timeline**. During Worship, **Arm auto-switch** applies to the current session.
+Changing modes or losing tally disarms it. Set the minimum time between takes under **Pre-service**.
+
+## Run of show
+
+In **Service → Run of show**, add cues or import a Planning Center Services plan. Use the
+service type and plan IDs and a Planning Center personal access token. Spotter uses the
+token for that import and discards it. Assign cues a mode and optional saved shot. Use
+**Run cue** or **Skip** on the main window to advance the list. Preset preparation requires
+tally to confirm the camera is off air.
+
+For ProPresenter, enable networking in its Settings and enter the address and port shown
+there in **Service → Run of show**. Click **Connect to ProPresenter** to see the active slide
+before enabling automation. To set up a cue, show the intended slide in ProPresenter and
+click **Link current ProPresenter slide** on that cue. You can also enter a title and
+zero-based slide index by hand.
+
+Turn on **Follow matching slides for the current service**. Only a later matching slide
+change runs the next cue. After a disconnect, Spotter reads the current slide before acting
+on another change. If Spotter can't prepare a shot, the cue stays next so you can retry or
+skip it. **Hands Off** disarms slide following. Title keyword rules apply when slide
+following is off, and a title that matches multiple modes leaves the current mode in place.
+
+If the Carbonite has a dedicated lyrics key, you can choose it under **Setup → Automation**.
+Spotter cues that key when entering or leaving Worship. Leave the setting blank if the
+switcher operator handles lyrics.
+
+## Trying it at home
+Setup → Cameras → **Add camera → Practice camera** uses the Mac's own camera. Walk around in
+front of it and watch Spotter follow you.
