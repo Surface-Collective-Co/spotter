@@ -44,7 +44,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.surfacecollective.spotter
         PRODUCT_NAME: Spotter
-        MARKETING_VERSION: "0.14.2"
+        MARKETING_VERSION: "0.15.0"
         CURRENT_PROJECT_VERSION: 3
         SWIFT_VERSION: "5.0"
         SPOTTER_FEED_URL: ""

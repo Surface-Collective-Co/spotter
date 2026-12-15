@@ -43,6 +43,16 @@ extension SpotterTools {
     ]
 
     static let setup: [[String: Any]] = [
+        ["name": "find_devices",
+         "title": "Find cameras and switchers on the network",
+         "description": "Looks around the Mac's network for PTZ cameras and a Ross switcher and lists what it finds, each with its address and whether it's already added. It only looks; it doesn't add or connect anything (use add_found_device for that). Pass look_again false to return the last scan without looking again. Also sets whether Spotter has a quiet look each time it starts.",
+         "inputSchema": obj(["look_again": bool("true (default) to scan now; false to return the most recent results."),
+                             "scan_on_start": bool("Turn the quiet look at start-up on or off (optional).")])],
+        ["name": "add_found_device",
+         "title": "Add a device that was found",
+         "description": "Adds a camera or switcher from the find_devices list and connects it, trying the factory login so it works with no password set. Give the device's address (or its number in the list). A camera is added with its video and control set up; the switcher's address is filled in and turned on. If it connects on a factory password, the reply says so.",
+         "inputSchema": obj(["device": str("The found device's address (e.g. 192.168.1.42) or its number in the find_devices list."),
+                             "name": str("Name for a camera being added (optional).")], required: ["device"])],
         ["name": "set_service_cues",
          "title": "Write the service cue list",
          "description": "Replaces the cue list (the run sheet for the service) with these cues, in order. Each cue has a title, and optionally the moment it starts and a camera with a saved shot or move to get ready on it. Cues with the same title as an existing one keep its ProPresenter slide link. Send an empty list to clear it.",

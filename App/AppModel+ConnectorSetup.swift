@@ -15,6 +15,8 @@ extension AppModel {
             case "run_cues": return try await runCuesForClaude(a)
             case "set_service_cues": return try setCuesForClaude(a)
             case "add_camera": return addCameraForClaude(a)
+            case "find_devices": return await findDevicesForClaude(a)
+            case "add_found_device": return try addFoundDeviceForClaude(a)
             case "change_switcher":
                 var s = settings.switcher
                 var said = try ConnectorEdits.switcher(&s, a)

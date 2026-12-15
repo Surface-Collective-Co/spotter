@@ -434,6 +434,16 @@ public struct RemoteControlConfig: Codable, Hashable, Sendable {
     }
 }
 
+/// Finding cameras and switchers on the network by looking for them.
+public struct DiscoveryConfig: Codable, Hashable, Sendable {
+    /// Have a quiet look for new devices each time Spotter starts.
+    public var scanOnLaunch: Bool
+
+    public init(scanOnLaunch: Bool = true) {
+        self.scanOnLaunch = scanOnLaunch
+    }
+}
+
 public struct SpotterSettings: Codable, Equatable, Sendable {
     public var cameras: [CameraConfig]
     /// jobs[mode][camera id] — missing entries fall back to the defaults.
@@ -455,6 +465,11 @@ public struct SpotterSettings: Codable, Equatable, Sendable {
     public var followFraming: [String: [String: FollowFraming]] = [:]
     /// Learn mode: quiet learning and adopting what it learns.
     public var learn: LearnConfig = LearnConfig()
+    /// Finding cameras and switchers on the network.
+    public var discovery: DiscoveryConfig = DiscoveryConfig()
+    /// Cameras connected with a factory password still in place (Spotter's own note, shown so the
+    /// church can change it). Keyed by camera id.
+    public var factoryPasswordCameras: Set<String> = []
 
     public init(cameras: [CameraConfig], jobs: [String: [String: CameraJob]] = [:],
                 switcher: SwitcherConfig = SwitcherConfig(), mode: ServiceMode = .manual) {
@@ -645,7 +660,7 @@ extension RemoteControlConfig {
 extension SpotterSettings {
     enum CodingKeys: String, CodingKey {
         case cameras, jobs, switcher, mode, recoveryShots, cues, worshipHoldSeconds, proPresenterAddress, cueSync, remoteControl
-        case companion, ai, programFeed, followFraming, learn
+        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras
     }
 
     public init(from decoder: Decoder) throws {
@@ -665,6 +680,8 @@ extension SpotterSettings {
         programFeed = (try? c.decodeIfPresent(ProgramFeedConfig.self, forKey: .programFeed)) ?? ProgramFeedConfig()
         followFraming = (try? c.decodeIfPresent([String: [String: FollowFraming]].self, forKey: .followFraming)) ?? [:]
         learn = (try? c.decodeIfPresent(LearnConfig.self, forKey: .learn)) ?? LearnConfig()
+        discovery = (try? c.decodeIfPresent(DiscoveryConfig.self, forKey: .discovery)) ?? DiscoveryConfig()
+        factoryPasswordCameras = (try? c.decodeIfPresent(Set<String>.self, forKey: .factoryPasswordCameras)) ?? []
     }
 }
 
