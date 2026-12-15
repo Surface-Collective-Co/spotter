@@ -1,0 +1,6 @@
+{
+  "target": "mac",
+  "deploy": "scripts/release.sh && scripts/publish-updates.sh",
+  "publicUrl": "https://updates.surface-collective.co/spotter/appcast.xml",
+  "versionUrl": "https://updates.surface-collective.co/spotter/version.json"
+}

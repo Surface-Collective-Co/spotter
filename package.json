@@ -1,0 +1,9 @@
+{
+  "name": "spotter",
+  "private": true,
+  "description": "Spotter is a Mac app (Swift). This file only lets the go-live tool's npm step pass; there are no packages.",
+  "scripts": {
+    "release": "scripts/release.sh",
+    "publish-updates": "scripts/publish-updates.sh"
+  }
+}
