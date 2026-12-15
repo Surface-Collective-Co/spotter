@@ -1,4 +1,12 @@
-# Spotter
+<p align="center">
+  <a href="https://surface-collective.co/spotter"><img src="docs/brand/banner.png" width="100%" alt="Spotter: a steady church livestream, even with a small team. Free for churches. Mac app."></a>
+</p>
+
+<p align="center">
+  <a href="https://surface-collective.co/spotter"><img src="https://img.shields.io/badge/Download_for_Mac-f5b34a?style=for-the-badge&logo=apple&logoColor=1b1d24" alt="Download for Mac"></a>
+  <a href="https://github.com/Surface-Collective-Co/spotter/releases/latest"><img src="https://img.shields.io/github/v/release/Surface-Collective-Co/spotter?style=for-the-badge&label=version&labelColor=292b36&color=4a4e5c" alt="Newest version"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-free_for_churches-4a4e5c?style=for-the-badge&labelColor=292b36" alt="License: free for churches"></a>
+</p>
 
 An automated camera operator for church services, for the Mac. Spotter runs your PTZ cameras so a
 small volunteer team can run a good-looking livestream: it follows the person up front, moves
