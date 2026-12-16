@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.18.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.19.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -8,7 +8,7 @@ it takes about ten minutes, and one check is still useful.
 
 | Make | Models | Status | Control | Notes |
 | --- | --- | --- | --- | --- |
-| Marshall | CV630-IP | **In use, 5 of 28 checks confirmed** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
+| Marshall | CV630-IP | **In use, 5 of 30 checks confirmed** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
 | Marshall | CV605, CV625 | Not tested yet | VISCA over IP | |
 | AViPAS | AV-2010, AV-2020, AV-2030 | Not tested yet | VISCA over IP | Set the VISCA option to Over IP in the camera's on-screen menu. |
 | AViPAS | AV-1070, 1071, 1080, 1081, 1082, 1250, 1280, 1281, 1361, 1362, 1560, 1562, 1563 | Not tested yet | VISCA over IP | Turning speeds aren't published, so following may need tuning. |
@@ -76,6 +76,8 @@ it takes about ten minutes, and one check is still useful.
 | 26 | Brightness, iris, shutter and gain change the picture the right way (more is brighter) | Try each brightness mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 27 | A saved look comes back the same | Save this look, change things, then press its name | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 28 | Matching makes two cameras look alike | Point both at the same person, then Match another camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 29 | **Pick something white** takes the tint out of the spot you click | Picture → Unlock picture, with a sheet of paper or a white shirt in view | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 30 | **Fix skin tone** makes a face look natural | Same place, zoomed in on someone under the normal white lights | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 Spotter only shows the settings a camera says it has. On a Marshall, color strength needs the image mode set to Custom in the
 camera's own menu. AViPAS doesn't publish its iris and shutter tables, so those show as plain numbers.

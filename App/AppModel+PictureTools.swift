@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SpotterCore
 
@@ -73,6 +74,10 @@ extension AppModel {
             }
             out["settings"] = now
         }
+        if let colors = await readColors(cam.id) {
+            out["picture_shows"] = ["skin": colors.skinWords, "brightness": colors.lightWords,
+                                    "can_fix_skin_tone": colors.skinFixRefusal == nil] as [String: Any]
+        }
         if let problem = desk?.problem { out["problem"] = problem }
         if let busy = desk?.busy { out["busy"] = busy }
         if let note = desk?.note { out["last_result"] = note }
@@ -99,6 +104,13 @@ extension AppModel {
         if a.bool("set_white_now") == true {
             if let problem = await setWhiteNow(cam.id) { return .error(problem) }
             return .text("\(cam.name) took what it sees as white.")
+        }
+        if a.bool("fix_skin_tone") == true { return await waitForColor(cam) { await self.fixSkinTone(cam.id) } }
+        if a.has("white_x") || a.has("white_y") {
+            guard let x = a.number("white_x"), let y = a.number("white_y"), (0...1).contains(x), (0...1).contains(y) else {
+                return .error("Give white_x and white_y, both from 0 to 1.")
+            }
+            return await waitForColor(cam) { await self.pickWhite(cam.id, at: CGPoint(x: x, y: y)) }
         }
         var changes: [PictureChange] = []
         if let s = a.string("white_balance") {
@@ -136,6 +148,17 @@ extension AppModel {
         let missed = changes.filter { var s = now; s.apply($0); return s != now }
         return missed.isEmpty ? .text("Changed \(cam.name). Look through the camera to see it.")
             : .error("\(cam.name) didn't take every change. get_camera_picture shows how it's set now.")
+    }
+
+    /// Runs a color adjustment without holding the connection for all of it.
+    private func waitForColor(_ cam: CameraConfig, _ work: @escaping @MainActor () async -> String?) async -> ToolResult {
+        var done: String??
+        Task { done = .some(await work()) }
+        for _ in 0..<80 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if let done { return done.map { .error($0) } ?? .text("\(cam.name): " + (pictures[cam.id]?.note ?? "done.")) }
+        }
+        return .text("Still adjusting \(cam.name). get_camera_picture says how it went.")
     }
 
     private func looksForClaude(_ cam: CameraConfig, _ a: ToolArgs) async -> ToolResult {

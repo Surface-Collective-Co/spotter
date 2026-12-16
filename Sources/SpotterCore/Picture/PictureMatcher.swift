@@ -4,6 +4,9 @@ import Foundation
 /// from what that did. It works from the pictures themselves, so the cameras don't have to be the
 /// same make, and it puts everything back if it can't make them closer.
 public struct PictureMatcher: Sendable {
+    /// What it may change.
+    public enum Part: Sendable { case brightness, color, strength }
+
     public enum Outcome: Equatable, Sendable {
         /// Close enough that a cut between them won't jump.
         case matched
@@ -38,12 +41,17 @@ public struct PictureMatcher: Sendable {
     /// Time for a change to show in the picture.
     public var settle: Double
     public var progress: @Sendable (String) async -> Void
+    public var parts: Set<Part>
+    /// What to say when there's nothing to look at any more.
+    public var lost: String
 
-    public init(camera: PictureControlling, settle: Double = 1.6,
+    public init(camera: PictureControlling, settle: Double = 1.6, parts: Set<Part> = [.brightness, .color, .strength],
+                lost: String = "One of the pictures is missing or too dark to compare.",
                 look: @escaping @Sendable () async -> (this: PictureReading, other: PictureReading)?,
                 shouldStop: @escaping @Sendable () async -> Stop? = { nil },
                 progress: @escaping @Sendable (String) async -> Void = { _ in }) {
         self.camera = camera; self.settle = settle; self.look = look; self.shouldStop = shouldStop; self.progress = progress
+        self.parts = parts; self.lost = lost
     }
 
     private struct Interrupted: Error { let stop: Stop }
@@ -59,11 +67,11 @@ public struct PictureMatcher: Sendable {
             result.start = start
             result.end = start
             if start.isClose { result.outcome = .matched; return result }
-            try await brightness(rounds: 6)
-            try await color()
-            try await strength()
+            if parts.contains(.brightness) { try await brightness(rounds: 6) }
+            if parts.contains(.color) { try await color() }
+            if parts.contains(.strength) { try await strength() }
             // Color changes shift the brightness a little.
-            try await brightness(rounds: 2)
+            if parts.contains(.brightness) { try await brightness(rounds: 2) }
             let end = try await difference(waiting: true)
             guard end.size < start.size * 0.9 else {
                 try? await putBack(first.settings)
@@ -97,7 +105,7 @@ public struct PictureMatcher: Sendable {
         try await checkStop()
         guard let l = await look() else {
             try await checkStop()
-            throw Interrupted(stop: .putBack("One of the pictures is missing or too dark to compare."))
+            throw Interrupted(stop: .putBack(lost))
         }
         return PictureDifference(l.this, from: l.other)
     }
@@ -145,7 +153,7 @@ public struct PictureMatcher: Sendable {
         guard now.options.scale(.red) != nil, now.options.scale(.blue) != nil else { return }
         var d = try await difference(waiting: true)
         guard d.colorSize >= 0.8 else { return }
-        await progress("Matching the color…")
+        await progress(parts == [.color] ? "Adjusting the color…" : "Matching the color…")
         if now.settings.whiteBalance != .manual {
             guard now.options.whiteBalances.contains(.manual) else { return }
             // Automatic color would undo every change.
