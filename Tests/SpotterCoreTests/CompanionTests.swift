@@ -78,6 +78,7 @@ final class CompanionTests: XCTestCase {
         XCTAssertEqual(decode(#"{"action":"take","source":"IN:2","confirm":true}"#), .take(source: "IN:2", confirmed: true))
         XCTAssertEqual(decode(#"{"action":"toggleKey","number":1}"#), .toggleKey(1))
         XCTAssertNil(decode(#"{"action":"toggleKey","number":9}"#))
+        XCTAssertEqual(decode(#"{"action":"fixLyrics"}"#), .fixLyrics)
         XCTAssertEqual(decode(#"{"action":"goToShot","camera":"\#(cam)","shot":"\#(shot)"}"#), .goToShot(camera: cam, shot: shot))
         XCTAssertNil(decode(#"{"action":"goToShot","camera":"\#(cam)"}"#))
         // Steering speeds are kept between -1 and 1.

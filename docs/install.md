@@ -49,6 +49,38 @@ first click lights the button to match, and the next click takes them off. A Str
 `/key/1/on`, `/key/1/off` or `/key/1/toggle`. Rename it or change its key under
 **Setup → Switcher → Extra keyers**.
 
+### Keep lyrics looking right
+It's easy to change the lyrics key by accident on the switcher's panel, and hard to see how to put
+it back. The usual sign: lyrics glow through the picture like a blend mode instead of sitting
+cleanly on top. Turn on **Setup → Switcher → Keep lyrics looking right**, and Spotter puts the key
+back whenever lyrics come on and when Worship starts. A **Fix Lyrics** button does it on the spot,
+on the Mac and on paired phones (Stream Deck: `/lyrics/fix`). It never turns lyrics on or off.
+
+1. **Blend:** Normal suits most churches.
+2. **Lyrics come in on:** the switcher input your lyrics computer is plugged into. This also fixes a
+   wrong source. With tally set up, Spotter then notices lyrics turned on at the switcher's panel.
+3. With no service running, set the key's Mode to Additive on the panel, press **Save and try it
+   now**, and check that the lyrics look right again.
+
+Spotter can set the key's source and blend by itself, but not its type, transparency, clip, gain or
+mask. To cover those too, record them once on the switcher. These steps are from Ross's Carbonite
+manual; names differ a little between models, and some panels only record from DashBoard:
+
+1. Get the lyrics looking exactly right, and write down the key's settings.
+2. Press **MENU → BANK 1 → START/STOP**. Choose a bank and an empty custom control, then **Record
+   Start**.
+3. Set up the lyrics key from the beginning, even where it's already right: choose the key, its
+   source, its key type, then clip, gain, transparency and mask. Don't press CUT, AUTO TRANS or a
+   camera button, and don't add a pause: whatever you press is replayed every time.
+4. **Record Stop**. In Spotter, turn on **Also run a recording made on the switcher** and give its
+   bank and number.
+5. Change the key on purpose, then press **Fix Lyrics** to check the recording, with lyrics off and
+   with lyrics on.
+6. Store the switcher's setup to a USB drive, so the recording can be brought back if it's erased.
+
+Spotter can't read the key's settings, so if someone changes them while lyrics are already up, press
+**Fix Lyrics**.
+
 **Moves** are slow camera motions (a push in on the pulpit, a pan across the band) that ease in
 and out. Make them under **Setup → Cameras → (a camera) → Moves**: aim the camera with the arrows
 or the joystick, press **New move from this view** for the start, aim at the end and press **Use

@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.16.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.17.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about five minutes, and one check is still useful.
 
@@ -84,6 +84,9 @@ Spotter runs a Ross Carbonite over RossTalk, with TSL 3.1 tally.
 |---|:-:|:-:|
 | Fades a key on (the Lyrics button) | ✅ ³ | ⬜ |
 | Fades a key off | ⬜ | ⬜ |
+| **Fix Lyrics** puts a key's blend and source back | ⬜ | ⬜ |
+| Repairs lyrics turned on at the switcher's panel (needs tally) | ⬜ | ⬜ |
+| Runs a custom control, recalls a memory | ⬜ | ⬜ |
 | Puts a camera on screen, smooth mix and straight cut | ⬜ | ⬜ |
 | Fade to black | ⬜ | ⬜ |
 | Tally: Spotter knows which camera is live | ⬜ | ⬜ |

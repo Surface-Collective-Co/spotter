@@ -41,6 +41,11 @@ nothing moves. AV-2000 models answer like a Marshall, so their video path tells 
 ## Ross Carbonite
 - RossTalk: TCP 7788, CR/LF, case sensitive. Spotter uses `XPT ME:n:PST:IN:x` then `MEAUTO ME:n`
   (smooth) or `MECUT ME:n` (cut), `TRANSRATE`, `FTB`, `KEYAUTOON/OFF`.
+- Lyrics key repair (`KeyRepairConfig`): `XPT ME:n:KEY:k:IN:x`, then `KEYMODE ME:n:k:NORMAL` (changing
+  the source resets the mode, so it goes second), and optionally `CC b:cc`, a custom control recorded on
+  the switcher for what RossTalk can't set. It runs before `KEYAUTOON`, when Worship starts, and when
+  tally shows the lyrics input going live (`LyricsWatch`). RossTalk can't read a key's mode, clip or gain.
+- Memories: `MEM bm:ME:n` (bank, then register).
 - Tally: Carbonite sends TSL UMD 3.1 (18-byte messages). Tally 1 = preview, tally 2 = program;
   address = source ID (1–24 = inputs 1–24). Spotter listens on UDP and TCP port 5727.
   Setup on the switcher: MENU → SYSTEM → NEXT → NEXT → Device Config → Add → Ethernet, SerialTally,

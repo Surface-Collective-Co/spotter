@@ -105,6 +105,13 @@ public enum ConnectorCoverage {
         "SwitcherConfig.autoSwitchInvitation": .tool("change_switcher"),
         "SwitcherConfig.modeBasedTransitions": .tool("change_switcher"),
         "SwitcherConfig.holdCamerasOnInput": .tool("change_switcher"),
+        "SwitcherConfig.keyRepair": .tool("change_switcher"),
+        "KeyRepairConfig.enabled": .tool("change_switcher"),
+        "KeyRepairConfig.key": .tool("change_switcher"),
+        "KeyRepairConfig.blend": .tool("change_switcher"),
+        "KeyRepairConfig.input": .tool("change_switcher"),
+        "KeyRepairConfig.controlBank": .tool("change_switcher"),
+        "KeyRepairConfig.controlNumber": .tool("change_switcher"),
 
         // Following ProPresenter
         "CueSyncConfig.enabled": .tool("change_service_settings"),

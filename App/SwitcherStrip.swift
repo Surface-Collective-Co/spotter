@@ -81,6 +81,10 @@ struct SwitcherStrip: View {
                                 .tint(on ? Palette.accent : nil)
                                 .help(on ? "\(k.name) is showing (Key \(k.keyNumber)). Click to take it off." : "Show \(k.name) (Key \(k.keyNumber)) over the picture")
                         }
+                        if let fix = model.fixLyricsTitle {
+                            Button(fix) { model.fixLyrics() }
+                                .help("Lyrics look wrong? This puts their key back to its settings on the switcher. It doesn't turn them on or off.")
+                        }
                         Button("Fade to black…") { confirmBlack = true }
                     }
                 }

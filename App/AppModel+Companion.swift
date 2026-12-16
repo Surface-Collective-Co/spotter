@@ -140,6 +140,7 @@ extension AppModel {
                               keys: keys, cameras: cameras, claudeConnector: claudeConnectorURL)
             .withLearn(.init(on: isLearningService, status: learnLine, headline: latestLearn?.outcome?.report.headline,
                              coaching: latestLearn?.outcome?.report.coaching))
+            .withFixLyrics(fixLyricsTitle)
     }
 
     private func perform(_ action: CompanionAction) -> HTTPResponse {
@@ -163,6 +164,9 @@ extension AppModel {
         case .fadeToBlack:
             fadeToBlack()
         case .toggleKey(let n): toggleKey(n)
+        case .fixLyrics:
+            guard fixLyricsTitle != nil else { return .error(400, "Lyrics repair isn't turned on in Spotter.") }
+            fixLyrics()
         case .pause(let id):
             guard cam(id) != nil else { return .error(404, "That camera is gone.") }
             setPaused(id, true)

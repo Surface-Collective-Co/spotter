@@ -15,6 +15,8 @@ public enum RemoteCommand: Equatable, Sendable {
     case fadeToBlack
     case autoSwitch(Bool)
     case key(Int, Bool?)
+    /// Put the lyrics key's settings back the way they should be.
+    case fixLyrics
     /// Learn mode's whole-service switch.
     case learn(Bool)
 }
@@ -80,6 +82,7 @@ public enum RemoteControlRouter {
             default: return nil
             }
         }
+        if parts.count == 2 && parts[0] == "lyrics" && parts[1].lowercased() == "fix" { return .fixLyrics }
         if parts.count == 3 && parts[0] == "key", let k = Int(parts[1]), (1...4).contains(k) {
             switch parts[2].lowercased() {
             case "on": return .key(k, true)
