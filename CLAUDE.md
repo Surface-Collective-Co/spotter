@@ -31,7 +31,8 @@ for church volunteers.
 ## Conventions
 - Everything above the camera drivers works in Marshall units (160 per degree, zoom 0…16384). Other makes
   are converted inside their driver; what differs between makes lives in `CameraMake`.
-- AViPAS and Canon haven't been tried on real cameras: don't say they have until someone has.
+- `docs/compatibility.md` lists every model and whether it's been tested on a real one (README has the short
+  version). Update both when support is added or someone reports back; never mark one tested without a report.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

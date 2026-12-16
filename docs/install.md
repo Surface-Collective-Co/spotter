@@ -2,7 +2,8 @@
 
 You need a Mac (Apple silicon, macOS 14 or newer) on the same network as the cameras and the
 switcher. Spotter works with Marshall, AViPAS and Canon PTZ cameras, and others that take VISCA over
-IP and send RTSP video, and optionally a Ross Carbonite switcher.
+IP and send RTSP video, and optionally a Ross Carbonite switcher. See [which models have
+been tested](compatibility.md).
 
 1. Download the newest signed copy from **https://surface-collective.co/spotter** and double-click it.
    (Or build your own from the source: see the README.)
