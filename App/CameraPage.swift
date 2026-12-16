@@ -23,6 +23,8 @@ struct CameraPage: View {
     @SceneStorage("cameraPagePart") private var partRaw = Part.control.rawValue
     /// The camera shown next to this one, for matching.
     @State private var comparing: UUID?
+    /// The next click on the picture says what's white.
+    @State private var picking = false
     @State private var pendingTake: String?
 
     private var part: Part { Part(rawValue: partRaw) ?? .control }
@@ -35,7 +37,7 @@ struct CameraPage: View {
             HStack(alignment: .top, spacing: 14) {
                 VStack(spacing: 10) {
                     heading
-                    CameraStage(camera: camera, comparing: others.first { $0.id == comparing }) { comparing = nil }
+                    CameraStage(camera: camera, comparing: others.first { $0.id == comparing }, picking: $picking) { comparing = nil }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if !others.isEmpty && geo.size.height >= 430 { strip }
                 }
@@ -144,7 +146,7 @@ struct CameraPage: View {
     private func content(_ part: Part) -> some View {
         switch part {
         case .control: CameraControlPanel(camera: camera)
-        case .picture: CameraPicturePanel(camera: camera, others: others, comparing: $comparing)
+        case .picture: CameraPicturePanel(camera: camera, others: others, comparing: $comparing, picking: $picking)
         case .following: CameraFollowPanel(camera: camera)
         }
     }
@@ -175,6 +177,7 @@ struct CameraStage: View {
     @Environment(AppModel.self) private var model
     let camera: CameraConfig
     let comparing: CameraConfig?
+    @Binding var picking: Bool
     let stopComparing: () -> Void
 
     @AppStorage("pageShowPeople") private var people = true
@@ -186,6 +189,8 @@ struct CameraStage: View {
     @State private var lookAt = UnitPoint.center
     @State private var dragFrom: UnitPoint?
     @State private var helper: CGImage?
+    /// How the last pick went, shown where the person is looking.
+    @State private var pickResult: String?
 
     private static let magnification = 3.0
 
@@ -252,14 +257,16 @@ struct CameraStage: View {
                             FramingGuidesOverlay(stageZone: camera.stageZone, cameraAt: snap?.recentPosition ?? snap?.position,
                                                  lens: camera.lens ?? .marshallGuess)
                         }
-                        if people && !closeUp {
+                        if let face = model.colorReadings[camera.id]?.face?.box { faceMark(face, geo.size) }
+                        if people && !closeUp && !picking {
                             PeopleOverlay(tracks: snap?.tracks ?? [], targetID: snap?.status.targetID, locked: snap?.lockedTargetID) { id in
                                 model.follow(camera.id, trackID: id)
                             }
                         }
+                        if picking { WhitePicker(pick: pickWhite) }
                     }
                     .scaleEffect(closeUp ? Self.magnification : 1, anchor: lookAt)
-                    if closeUp {
+                    if closeUp && !picking {
                         Color.clear.contentShape(Rectangle())
                             .gesture(DragGesture()
                                 .onChanged { g in
@@ -274,6 +281,7 @@ struct CameraStage: View {
                             .padding(.horizontal, 8).padding(.vertical, 4).background(.black.opacity(0.6), in: Capsule())
                             .frame(maxHeight: .infinity, alignment: .bottom).padding(8)
                     }
+                    pickWords
                 } else {
                     NoPicture(camera: camera)
                 }
@@ -281,6 +289,46 @@ struct CameraStage: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(border(camera.id), lineWidth: model.isLive(camera.id) ? 4 : 1))
         }
+    }
+
+    private func faceMark(_ box: CGRect, _ size: CGSize) -> some View {
+        RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            .frame(width: box.width * size.width, height: box.height * size.height)
+            .position(x: box.midX * size.width, y: box.midY * size.height)
+            .allowsHitTesting(false)
+    }
+
+    private func pickWhite(_ point: CGPoint) {
+        picking = false
+        Task {
+            pickResult = model.pictures[camera.id]?.busy ?? "Looking at that spot…"
+            let problem = await model.pickWhite(camera.id, at: point)
+            let said = problem ?? model.pictures[camera.id]?.note ?? "White is set."
+            pickResult = said
+            try? await Task.sleep(for: .seconds(7))
+            if pickResult == said { pickResult = nil }
+        }
+    }
+
+    /// What to do, what's happening, and how it went, on the picture itself.
+    @ViewBuilder
+    private var pickWords: some View {
+        Group {
+            if picking {
+                HStack(spacing: 10) {
+                    Text("Click something white or gray, like a shirt or a sheet of paper.")
+                    Button("Cancel") { picking = false }.controlSize(.small)
+                }
+            } else if let pickResult {
+                HStack(spacing: 8) {
+                    if let busy = model.pictures[camera.id]?.busy { ProgressView().controlSize(.small); Text(busy) } else { Text(pickResult) }
+                }
+            }
+        }
+        .font(.callout).multilineTextAlignment(.center)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(.black.opacity(picking || pickResult != nil ? 0.75 : 0), in: RoundedRectangle(cornerRadius: 10))
+        .padding(10).frame(maxHeight: .infinity, alignment: .bottom)
     }
 
     private var tools: some View {

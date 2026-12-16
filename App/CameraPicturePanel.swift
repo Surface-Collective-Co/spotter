@@ -7,15 +7,19 @@ struct CameraPicturePanel: View {
     let camera: CameraConfig
     let others: [CameraConfig]
     @Binding var comparing: UUID?
-    @State private var showBrightnessDetails = false
+    /// Waiting for someone to click something white in the picture.
+    @Binding var picking: Bool
 
     private var desk: PictureDesk { model.pictures[camera.id] ?? PictureDesk() }
 
     var body: some View {
         let refusal = model.pictureRefusal(camera.id)
+        let off = desk.state == nil || !desk.isUnlocked || refusal != nil || desk.busy != nil
         lockRow(refusal)
+        ColorGraphs(camera: camera, other: others.first { $0.id == comparing }, locked: off)
+            .onChange(of: off || model.isLive(camera.id)) { _, no in if no { picking = false } }
+            .onDisappear { picking = false }
         if let state = desk.state {
-            let off = !desk.isUnlocked || refusal != nil || desk.busy != nil
             color(state).disabled(off)
             brightness(state).disabled(off)
             MatchSection(camera: camera, others: others, comparing: $comparing, locked: !desk.isUnlocked || refusal != nil)
@@ -85,11 +89,17 @@ struct CameraPicturePanel: View {
                     if !state.options.whiteBalances.contains(w) { Text(w.title).tag(w) }
                 }
             }
-            if state.options.canSetWhite {
-                Button("Set white now") { Task { await model.setWhiteNow(camera.id) } }
-                    .disabled(model.isLive(camera.id))
-                    .help("Fill the picture with something white under the stage lights (a sheet of paper works), then press this")
+            HStack {
+                if state.options.scale(.red) != nil && state.options.scale(.blue) != nil {
+                    Button(picking ? "Click the picture…" : "Pick something white") { picking.toggle() }
+                        .help("Click something white or gray in the picture, like a shirt or a sheet of paper. Spotter adjusts red and blue until it has no tint.")
+                }
+                if state.options.canSetWhite {
+                    Button("Set white now") { Task { await model.setWhiteNow(camera.id) } }
+                        .help("Fill the picture with something white under the stage lights (a sheet of paper works), then press this")
+                }
             }
+            .disabled(model.isLive(camera.id))
             ForEach([PictureValue.red, .blue, .colorStrength], id: \.self) { PictureSlider(camera: camera.id, value: $0, state: state) }
             if state.settings.red != nil, !state.canChange(.red) {
                 Text("To change red and blue, set white balance to “By hand”.").font(.caption).foregroundStyle(Palette.muted)

@@ -23,6 +23,8 @@ one-tap control of the switcher.
   (locked until someone unlocks them), saved looks, and helpers for a too-bright or soft picture.
 - **Cameras that look alike:** Spotter compares two cameras' pictures and adjusts one until a cut between
   them doesn't jump, even between different makes.
+- **Natural color:** click something white to take out a tint, and see on a graph whether skin looks natural,
+  with one button to fix it. Checked on public portraits of people from light to deep skin.
 - **Easy switcher:** big picture buttons that send RossTalk (smooth mix or cut), and lyrics that get
   put right if someone changes their key by accident.
 - **Shots and moves:** saved framings, and slow pushes and pans that ease in and out.
@@ -40,7 +42,7 @@ one-tap control of the switcher.
 | Canon CR-N and CR-X cameras | Not yet |
 | Other cameras with VISCA over IP and RTSP video | Not yet, but should work |
 
-It also runs a Ross Carbonite switcher. Every model, and 28 checks for each:
+It also runs a Ross Carbonite switcher. Every model, and 30 checks for each:
 [docs/compatibility.md](docs/compatibility.md).
 
 **Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).**

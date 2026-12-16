@@ -34,7 +34,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.18.0
+      placeholder: for example 0.19.0
     validations:
       required: true
   - type: markdown
@@ -93,6 +93,8 @@ body:
         - label: "26. Brightness, iris, shutter and gain change the picture the right way (more is brighter) (Try each brightness mode)"
         - label: "27. A saved look comes back the same (Save this look, change things, then press its name)"
         - label: "28. Matching makes two cameras look alike (Point both at the same person, then Match another camera)"
+        - label: "29. Pick something white takes the tint out of the spot you click (With a sheet of paper or a white shirt in view)"
+        - label: "30. Fix skin tone makes a face look natural (Zoomed in on someone under the normal white lights)"
   - type: textarea
     id: problems
     attributes:

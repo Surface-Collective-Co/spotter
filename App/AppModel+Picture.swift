@@ -403,6 +403,194 @@ extension AppModel {
         return text
     }
 
+    // MARK: Graphs, skin tone and picking white
+
+    /// Keeps a camera's graphs up to date while they're on the screen. Runs until it's cancelled.
+    func watchColors(_ id: UUID) async {
+        while !Task.isCancelled {
+            let reading = await readColors(id)
+            if Task.isCancelled { break }
+            colorReadings[id] = reading
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        colorReadings[id] = nil
+    }
+
+    func readColors(_ id: UUID) async -> ColorReading? {
+        guard let snap = snapshots[id], let frame = snap.frame else { return nil }
+        let box = FrameBox(frame: frame), meter = pictureMeter, target = targetBox(id)
+        return await Task.detached(priority: .userInitiated) { meter.colors(box.frame, target: target) }.value
+    }
+
+    private func targetBox(_ id: UUID) -> CGRect? {
+        guard let snap = snapshots[id] else { return nil }
+        return snap.tracks.first { $0.id == snap.status.targetID }?.box
+    }
+
+    /// Adjusts a camera's color, and nothing else, until `look` reads the same on both sides.
+    private func adjustColor(_ id: UUID, _ doing: String, lost: String,
+                             look: @escaping @Sendable () async -> (this: PictureReading, other: PictureReading)?,
+                             stop: @escaping @MainActor () -> PictureMatcher.Stop?) async -> PictureMatcher.Result? {
+        // Two quick presses: the first one wins.
+        guard let control = pictureControl(id), let c = camera(id), pictureIsQuiet(id), pictures[id]?.busy == nil else { return nil }
+        pictures[id, default: PictureDesk()].busy = doing
+        pictures[id]?.note = nil
+        let matcher = PictureMatcher(camera: control, settle: c.kind == .practice ? 0.5 : 1.6, parts: [.color], lost: lost, look: look,
+            shouldStop: { [weak self] in await self?.colorStop(id, stop) },
+            progress: { [weak self] text in await self?.noteBusy(id, text) })
+        let task = Task { await matcher.run() }
+        matchTasks[id] = task
+        let result = await task.value
+        matchTasks[id] = nil
+        pictures[id]?.busy = nil
+        if pictures[id]?.isUnlocked == true { pictures[id]?.unlockedAt = Date() }
+        return result
+    }
+
+    private func colorStop(_ id: UUID, _ stop: @MainActor () -> PictureMatcher.Stop?) -> PictureMatcher.Stop? {
+        if isLive(id) { return .leave("\(camera(id)?.name ?? "The camera") went live, so Spotter stopped where it was.") }
+        if let no = pictureRefusal(id) { return .leave(no) }
+        return stop()
+    }
+
+    /// Why this camera's color can't be adjusted for someone right now.
+    private func colorRefusal(_ id: UUID) async -> String? {
+        if let no = pictureRefusal(id) ?? liveRefusal(id, "its color") { return no }
+        let name = camera(id)?.name ?? "The camera"
+        guard let control = pictureControl(id), pictureIsQuiet(id), pictures[id]?.busy == nil else { return "\(name) is busy with another change." }
+        guard let state = try? await control.readPicture() else { return "\(name) didn't answer questions about its picture." }
+        let byHand = state.settings.whiteBalance == .manual || state.options.whiteBalances.contains(.manual)
+        guard byHand, state.options.scale(.red) != nil, state.options.scale(.blue) != nil else { return "\(name) can't change its red and blue from here." }
+        return state.options.blocked[.red] ?? state.options.blocked[.blue]
+    }
+
+    /// Takes one spot in the picture as white or gray, and adjusts red and blue until it has no tint.
+    /// `point` is a share of the picture from its top left. nil = it worked; otherwise what went wrong.
+    @discardableResult
+    func pickWhite(_ id: UUID, at point: CGPoint) async -> String? {
+        func say(_ s: String) -> String { pictures[id, default: PictureDesk()].note = s; return s }
+        if let no = await colorRefusal(id) { return say(no) }
+        guard let snap = snapshots[id], let frame = snap.frame else { return say("There's no picture to pick from.") }
+        let name = camera(id)?.name ?? "The camera"
+        let meter = pictureMeter
+        // Something someone is wearing or holding moves with them.
+        let holder = snap.tracks.filter { $0.box.contains(point) }.min { $0.box.width * $0.box.height < $1.box.width * $1.box.height }
+        let first = FrameBox(frame: frame)
+        let seen = await Task.detached(priority: .userInitiated) { () -> Result<PictureReading, WhiteSpot.Refusal> in
+            // The middle of the face only: hair and collars around it can be white.
+            if FaceFinder.faces(in: first.frame).contains(where: { $0.insetBy(dx: $0.width * 0.15, dy: $0.height * 0.15).contains(point) }) { return .failure(.skin) }
+            return meter.whiteSpot(first.frame, at: point)
+        }.value
+        let start: PictureReading
+        switch seen {
+        case .failure(let why): return say(why.localizedDescription)
+        case .success(let r): start = r
+        }
+        let wasAt = snap.recentPosition
+        let result = await adjustColor(id, "Taking the tint out…", lost: "Spotter lost sight of that spot. Pick something that stays still.", look: { [weak self] in
+            var found: [PictureReading] = []
+            for _ in 0..<40 where found.count < 4 && !Task.isCancelled {
+                if let r = await self?.readSpot(id, point, holder: holder),
+                   // Someone walking in front of it isn't the spot.
+                   abs(log2(max(0.01, r.brightness) / max(0.01, start.brightness))) < 0.7 { found.append(r) }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            return PictureReading.average(found).map { ($0, $0.with(red: 0, blue: 0)) }
+        }, stop: { [weak self] in
+            guard holder == nil, let wasAt, let now = self?.snapshots[id]?.recentPosition, !now.isNear(wasAt) else { return nil }
+            return .putBack("The camera moved. Hold it still and pick the spot again.")
+        })
+        guard let result else { return "\(name) is busy with another change." }
+        let problem: String?
+        switch result.outcome {
+        case .matched:
+            let already = result.start?.isClose == true
+            problem = nil
+            _ = say(already ? "That spot already looks white, so nothing changed." : "White is set from the spot you picked, and it stays that way.")
+        case .closer(let words):
+            problem = "The spot is closer to white, but still \(words)."
+        case .noBetter:
+            problem = "Spotter couldn't get that spot white, so the color is back how it was. Try another white or gray spot."
+        case .stopped(let why, let back):
+            problem = why + (back ? " The color is back how it was." : "")
+        }
+        if let problem { _ = say(problem) }
+        keepForUndo(id, result, "\(name) set from a white spot")
+        await readPicture(id)
+        return problem
+    }
+
+    private func readSpot(_ id: UUID, _ point: CGPoint, holder: Track?) async -> PictureReading? {
+        guard let snap = snapshots[id], let frame = snap.frame else { return nil }
+        var at = point
+        if let holder {
+            guard let now = snap.tracks.first(where: { $0.id == holder.id })?.box, holder.box.width > 0, holder.box.height > 0 else { return nil }
+            at = CGPoint(x: now.minX + (point.x - holder.box.minX) / holder.box.width * now.width,
+                         y: now.minY + (point.y - holder.box.minY) / holder.box.height * now.height)
+            guard CGRect(x: 0, y: 0, width: 1, height: 1).contains(at) else { return nil }
+        }
+        let box = FrameBox(frame: frame), meter = pictureMeter, spot = at
+        return await Task.detached(priority: .userInitiated) { try? meter.whiteSpot(box.frame, at: spot).get() }.value
+    }
+
+    /// Adjusts red and blue until the face in the picture is a natural color.
+    /// nil = it worked; otherwise what went wrong.
+    @discardableResult
+    func fixSkinTone(_ id: UUID) async -> String? {
+        func say(_ s: String) -> String { pictures[id, default: PictureDesk()].note = s; return s }
+        if let no = await colorRefusal(id) { return say(no) }
+        guard let reading = await readColors(id) else { return say("There's no picture to look at.") }
+        if let no = reading.skinFixRefusal { return say(no) }
+        guard let face = reading.face else { return say(reading.skinWords) }
+        let name = camera(id)?.name ?? "The camera", target = face.skin.target
+        let result = await adjustColor(id, "Looking at the face…", lost: "Spotter lost sight of the face.", look: { [weak self] in
+            guard let found = await self?.readFaces(id, near: face.box) else { return nil }
+            return (found, found.with(red: target.red, blue: target.blue))
+        }, stop: { nil })
+        guard let result else { return "\(name) is busy with another change." }
+        let after = await readColors(id)?.face?.skin.verdict
+        let problem: String?
+        switch result.outcome {
+        case .matched, .closer:
+            problem = after == nil || after == .natural ? nil : "The skin tone is better, but not quite there. \(after?.words ?? "")"
+            if problem == nil { _ = say("The skin tone looks natural now.") }
+        case .noBetter:
+            problem = "Spotter couldn't make the skin tone better, so the color is back how it was."
+        case .stopped(let why, let back):
+            problem = why + (back ? " The color is back how it was." : "")
+        }
+        if let problem { _ = say(problem) }
+        keepForUndo(id, result, "\(name) adjusted for skin tone")
+        await readPicture(id)
+        return problem
+    }
+
+    /// A few looks at the same face, waiting a moment when it turns away.
+    private func readFaces(_ id: UUID, near first: CGRect) async -> PictureReading? {
+        var found: [PictureReading] = [], last = first
+        for _ in 0..<40 where found.count < 4 && !Task.isCancelled {
+            if let frame = snapshots[id]?.frame {
+                let box = FrameBox(frame: frame), meter = pictureMeter, near = last
+                if let f = await Task.detached(priority: .userInitiated, operation: { meter.face(box.frame, target: nil, last: near) }).value {
+                    last = f.box
+                    found.append(PictureReading(brightness: f.brightness, red: f.skin.red, blue: f.skin.blue, strength: 0))
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return PictureReading.average(found)
+    }
+
+    /// Keeps the way back when the camera was changed.
+    private func keepForUndo(_ id: UUID, _ result: PictureMatcher.Result, _ record: String) {
+        switch result.outcome {
+        case .matched where result.start?.isClose == true, .noBetter, .stopped(_, putBack: true): return
+        default: break
+        }
+        pictures[id]?.before = result.before
+        self.record(record)
+    }
+
     // MARK: Pictures of saved shots
 
     /// A saved shot that's new or re-aimed needs a new picture; a deleted one, none.

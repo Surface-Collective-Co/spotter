@@ -174,6 +174,8 @@ final class AppModel {
 
     // Color, brightness, focus and matching (AppModel+Picture.swift).
     var pictures: [UUID: PictureDesk] = [:]
+    /// What the graphs on an open camera page show.
+    var colorReadings: [UUID: ColorReading] = [:]
     /// Cameras that aren't focusing by themselves.
     var focusByHand: Set<UUID> = []
     /// Goes up when a saved shot gets a new picture, so its button redraws.

@@ -20,6 +20,8 @@ public struct PictureReading: Equatable, Sendable {
         self.tooBright = tooBright; self.tooDark = tooDark
     }
 
+    static func luma(_ r: Double, _ g: Double, _ b: Double) -> Double { 0.2126 * r + 0.7152 * g + 0.0722 * b }
+
     /// Reads a block of RGBA pixels. Pixels that are blown out or black say nothing about color,
     /// so only the rest count for it. nil when there's too little to go on.
     public init?(rgba: [UInt8]) {
@@ -30,7 +32,7 @@ public struct PictureReading: Equatable, Sendable {
         for i in 0..<n {
             let pr = Double(rgba[i * 4]), pg = Double(rgba[i * 4 + 1]), pb = Double(rgba[i * 4 + 2])
             let top = max(pr, pg, pb), low = min(pr, pg, pb)
-            let y = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb
+            let y = Self.luma(pr, pg, pb)
             luma += y
             if y >= 247 { bright += 1 }
             if y <= 8 { dark += 1 }
@@ -42,6 +44,13 @@ public struct PictureReading: Equatable, Sendable {
         guard counted > n / 20, g > 0 else { return nil }
         self.init(brightness: luma / Double(n) / 255, red: log2(max(1, r) / g), blue: log2(max(1, b) / g),
                   strength: sat / Double(counted), tooBright: Double(bright) / Double(n), tooDark: Double(dark) / Double(n))
+    }
+
+    /// The same reading with another tint, for "this should look like that".
+    public func with(red: Double, blue: Double) -> PictureReading {
+        var r = self
+        r.red = red; r.blue = blue
+        return r
     }
 
     public static func average(_ all: [PictureReading]) -> PictureReading? {
@@ -134,6 +143,48 @@ public final class PictureMeter: @unchecked Sendable {
     /// `area` is a share of the picture, from its top left.
     public func read(_ frame: CVPixelBuffer, area: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> PictureReading? {
         PictureReading(rgba: pixels(CIImage(cvPixelBuffer: frame), area: area, width: 128, height: 72))
+    }
+
+    /// Everything the graphs show. Pass the place of the followed person so theirs is the face it judges.
+    public func colors(_ frame: CVPixelBuffer, target: CGRect? = nil) -> ColorReading? {
+        let image = CIImage(cvPixelBuffer: frame)
+        guard var reading = ColorReading(rgba: pixels(image, area: CGRect(x: 0, y: 0, width: 1, height: 1), width: 192, height: 108)) else { return nil }
+        if let box = FaceFinder.pick(FaceFinder.faces(in: frame), target: target) {
+            reading.face = face(image, box)
+            reading.faceIsSmall = reading.face == nil
+        }
+        return reading
+    }
+
+    /// The face to judge right now, near `last` when it was found before.
+    public func face(_ frame: CVPixelBuffer, target: CGRect?, last: CGRect?) -> FaceReading? {
+        FaceFinder.pick(FaceFinder.faces(in: frame), target: target, last: last).flatMap { face(CIImage(cvPixelBuffer: frame), $0) }
+    }
+
+    /// Smaller than this, in picture dots, and the edges and hair would count as skin.
+    static let smallestFace = 28.0
+
+    func face(_ image: CIImage, _ box: CGRect) -> FaceReading? {
+        guard box.width * image.extent.width >= Self.smallestFace else { return nil }
+        // Cheeks and nose, without hair, ears, the mouth or what's behind.
+        let middle = CGRect(x: box.minX + box.width * 0.22, y: box.minY + box.height * 0.32, width: box.width * 0.56, height: box.height * 0.38)
+        let px = pixels(image, area: middle, width: 32, height: 32)
+        guard let skin = SkinTone(rgba: px), let all = PictureReading(rgba: px) else { return nil }
+        return FaceReading(box: box, skin: skin, brightness: all.brightness, tooBright: all.tooBright)
+    }
+
+    /// Reads a small spot around a point someone picked as white.
+    public func whiteSpot(_ frame: CVPixelBuffer, at point: CGPoint) -> Result<PictureReading, WhiteSpot.Refusal> {
+        let image = CIImage(cvPixelBuffer: frame)
+        return WhiteSpot.read(rgba: pixels(image, area: Self.spot(at: point, in: image.extent.size), width: 24, height: 24))
+    }
+
+    /// How wide the spot is, as a share of the picture.
+    public static let spotWidth = 0.02
+
+    static func spot(at p: CGPoint, in size: CGSize) -> CGRect {
+        let w = spotWidth, h = spotWidth * size.width / max(1, size.height)
+        return CGRect(x: max(0, min(1 - w, p.x - w / 2)), y: max(0, min(1 - h, p.y - h / 2)), width: w, height: h)
     }
 
     func pixels(_ image: CIImage, area: CGRect, width: Int, height: Int) -> [UInt8] {
