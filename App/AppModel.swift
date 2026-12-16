@@ -395,7 +395,7 @@ final class AppModel {
     func updateCamera(_ c: CameraConfig, restart: Bool) {
         guard let i = settings.cameras.firstIndex(where: { $0.id == c.id }) else { return }
         let old = settings.cameras[i]
-        let connectionChanged = c.host != old.host || c.viscaPort != old.viscaPort || c.framing != old.framing
+        let connectionChanged = c.host != old.host || c.make != old.make || c.viscaPort != old.viscaPort || c.framing != old.framing
             || c.streamURL != old.streamURL || c.username != old.username || c.switcherInput != old.switcherInput
         settings.cameras[i] = c
         save()
@@ -578,24 +578,39 @@ final class AppModel {
         restartOperator(c)
     }
 
-    /// Looks for the camera's video address and login, trying Marshall's usual ones.
-    func findStream(for id: UUID) {
+    /// Someone said what make a camera is: set it up that way and look for its video.
+    func chooseMake(_ make: CameraMake, for id: UUID) {
+        guard var c = camera(id), c.make != make else { return }
+        c.use(make)
+        updateCamera(c, restart: true)
+        findStream(for: id, makeIsChosen: true)
+    }
+
+    /// Looks for the camera's video address and login, trying its make's usual ones. A camera
+    /// nobody has set up yet is first asked what make it is, unless someone just chose one.
+    func findStream(for id: UUID, makeIsChosen: Bool = false) {
         guard let c = camera(id), !c.host.isEmpty, !findingStream.contains(id) else { return }
         findingStream.insert(id)
         findResults[id] = "Looking for the video…"
         let pw = password(for: id)
         Task {
-            let result = await StreamFinder.find(host: c.host, user: c.username.isEmpty ? nil : c.username,
+            var make = c.make
+            let canGuess = !makeIsChosen && c.make == .marshall && c.isFresh
+                && c.viscaPort == c.make.controlPort && c.framing == c.make.framing
+            if canGuess, let told = await CameraDetector().make(of: c.host) { make = told }
+            let result = await StreamFinder.find(host: c.host, make: make, user: c.username.isEmpty ? nil : c.username,
                                                  password: c.username.isEmpty ? nil : pw)
             findingStream.remove(id)
             guard var cam = camera(id), cam.host == c.host, cam.username == c.username,
-                  cam.streamURL == c.streamURL, password(for: id) == pw else {
+                  cam.make == c.make, cam.streamURL == c.streamURL, password(for: id) == pw else {
                 findResults.removeValue(forKey: id)
                 return
             }
+            if make != cam.make { cam.use(make) }
             switch result {
             case .success(let f):
                 cam.streamURL = f.url
+                if canGuess { cam.learnMake(fromStream: f.url) }
                 if let u = f.user, cam.username.isEmpty {
                     cam.username = u
                     PasswordStore.setPassword(f.password, for: id.uuidString)
@@ -607,9 +622,13 @@ final class AppModel {
                     settings.factoryPasswordCameras.remove(id.uuidString)
                 }
                 findResults[id] = "Found the video (\(f.codec == .h264 ? "H.264" : "H.265"))."
+                    + (cam.make == c.make ? "" : " It's a \(cam.make.shortName) camera.")
                 updateCamera(cam, restart: true)
             case .failure(let e):
-                findResults[id] = e.errorDescription ?? "Couldn't find the video."
+                findResults[id] = (cam.make == c.make ? "" : "This is a \(cam.make.shortName) camera. ")
+                    + (e.errorDescription ?? "Couldn't find the video.")
+                    + (cam.make == .canon && cam.username.isEmpty ? " Type the login you made on the camera." : "")
+                if cam.make != c.make { updateCamera(cam, restart: true) }
             }
         }
     }
@@ -627,7 +646,7 @@ final class AppModel {
         scanningNetwork = true
         lastScanRange = range
         lastScanNote = "Looking through \(hosts.count) addresses on your network…"
-        let found = await DeviceScanner(prober: NWPortProber()).scan(hosts: hosts)
+        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector()).scan(hosts: hosts)
         scanningNetwork = false
         discoveredDevices = found
         let fresh = found.filter { !alreadyAdded($0) }.count
@@ -651,6 +670,7 @@ final class AppModel {
             var cam = CameraConfig(name: "Camera \(n)", host: d.host,
                                    viscaPort: d.viscaPort ?? Int(ViscaIP.defaultPort), switcherInput: nextInput)
             cam.kind = .network
+            if let make = d.make { cam.use(make) }
             settings.cameras.append(cam)
             save()
             startOperator(cam)
@@ -678,14 +698,15 @@ final class AppModel {
         guard let c = camera(id) else { return "" }
         if c.kind == .practice { return "The practice camera is built in; nothing to check." }
         guard !c.host.isEmpty else { return "Type the camera's address first." }
-        guard let port = UInt16(exactly: c.viscaPort), port != 0 else {
+        guard (1...65535).contains(c.viscaPort) else {
             return "Enter a control port from 1 to 65535."
         }
-        let client = ViscaClient(host: c.host, port: port, framing: c.framing)
-        defer { Task { await client.close() } }
         do {
-            let p = try await client.position()
+            let p = try await c.makePTZ(password: password(for: id)).readPosition()
             return "Control works. The camera is at pan \(p.pan), tilt \(p.tilt), zoom \(p.zoom)."
+        } catch let e as CanonError {
+            guard e == .noAnswer else { return e.localizedDescription }
+            return "No answer from the camera. Check the address, and that its web page opens (port \(c.viscaPort))."
         } catch {
             return "No answer to control commands. Check the address, and that VISCA over IP is on (port \(c.viscaPort))."
         }
@@ -736,10 +757,8 @@ final class AppModel {
             return CameraOperator(config: c, ptz: head, video: PracticeCameraSource(head: head))
         case .network:
             guard !c.host.isEmpty else { return nil }
-            let client = ViscaClient(host: c.host, port: UInt16(clamping: c.viscaPort), framing: c.framing)
-            let ptz = ViscaPTZ(client: client, maxPanSpeed: UInt8(clamping: c.maxPanSpeed),
-                               maxTiltSpeed: UInt8(clamping: c.maxTiltSpeed), invertPan: c.invertPan, invertTilt: c.invertTilt)
             let pw = password(for: c.id)
+            let ptz = c.makePTZ(password: pw)
             let video = RTSPURL(c.streamURL, user: c.username.isEmpty ? nil : c.username, password: pw.isEmpty ? nil : pw)
                 .map { RTSPVideoSource(url: $0) }
             return CameraOperator(config: c, ptz: ptz, video: video)

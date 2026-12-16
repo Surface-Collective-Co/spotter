@@ -32,6 +32,9 @@ targets:
         NSCameraUsageDescription: Spotter uses this Mac's camera only for the practice camera, so you can try following at home.
         NSLocalNetworkUsageDescription: Spotter talks to the church's PTZ cameras and the Ross switcher on the local network.
         NSHumanReadableCopyright: ""
+        # Canon cameras are controlled over plain web requests on the church's own network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         # Updates (Sparkle): checked every 4 hours, downloaded quietly, installed when Spotter quits.
         # Only release builds get a feed and key (scripts/release.sh fills them in); other copies never update.
         SUFeedURL: $(SPOTTER_FEED_URL)
@@ -44,7 +47,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.surfacecollective.spotter
         PRODUCT_NAME: Spotter
-        MARKETING_VERSION: "0.15.0"
+        MARKETING_VERSION: "0.16.0"
         CURRENT_PROJECT_VERSION: 3
         SWIFT_VERSION: "5.0"
         SPOTTER_FEED_URL: ""

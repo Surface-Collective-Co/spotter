@@ -10,6 +10,34 @@
 - Video, CV605 family: `rtsp://IP:554/live/av0` and `/live/av1`. Default login admin / admin.
 - Spotter prefers the 1080p H.264 stream: plenty for detection, cheap to decode.
 
+## Other makes
+`CameraMake` holds what differs: control port, message style, position units, video paths, factory
+logins. Everything above the driver (saved shots, Moves, the room survey, the joystick check) works in
+Marshall units: 160 per degree, zoom 0…0x4000. None of this has been tried on real hardware yet.
+
+**AViPAS** (VISCA over IP; 14.4 position units per degree, so 170° = 0x0990)
+- AV-2000 models (AV-2010, AV-2020): UDP 52381 with the Sony header. Video `rtsp://IP:554/stream/main`
+  and `/stream/sub`. Login admin / admin. Their speed steps are spaced unlike a Marshall's, so Spotter
+  picks the step that turns at the same real speed, from the table in the AV-2010 manual.
+- AV-1000 models (AV-1080 to AV-1563): UDP 1259, bare VISCA. Video `rtsp://IP:554/live/av0` and
+  `/live/av1`. Login admin / admin. Their speeds aren't published, so steps are sent as for a Marshall.
+- Bare VISCA replies carry no number, so a reply only counts when it's the kind that was asked for:
+  a late "done" from a move is never read as a position.
+
+**Canon** CR-N and CR-X (XC protocol, document BPE-7216-005)
+- `GET /-wvhttp-01-/control.cgi?c.1.pan=right&…` on port 80, with Digest or Basic login. Refusals come
+  back as a normal page with a non-zero `livescope-status` header. One request at a time, 30 ms apart.
+- Angles are hundredths of a degree and speeds hundredths of a degree per second, so Spotter asks for
+  the Marshall's measured speeds directly (`speed.mode.dir=manual`; Canon's own default slows the head
+  as it zooms in, which Spotter already does).
+- Zoom is the width of the picture as an angle. It's turned into Spotter's zoom scale by magnification,
+  and kept to the lens (`c.1.zoom.d`), never digital zoom. Zoom speeds in real units aren't published,
+  so Moves correct them from the camera's position.
+- Video: `rtsp://IP:554/rtpstream/config1` (1080p H.264) and `config2`.
+
+A new camera's make is worked out by asking where it points in each make's way (`CameraDetector`);
+nothing moves. AV-2000 models answer like a Marshall, so their video path tells them apart.
+
 ## Ross Carbonite
 - RossTalk: TCP 7788, CR/LF, case sensitive. Spotter uses `XPT ME:n:PST:IN:x` then `MEAUTO ME:n`
   (smooth) or `MECUT ME:n` (cut), `TRANSRATE`, `FTB`, `KEYAUTOON/OFF`.

@@ -103,23 +103,14 @@ final class AsyncFlag: @unchecked Sendable {
     var isSet: Bool { lock.withLock { value } }
 }
 
-/// Works out which RTSP address a camera serves, trying the paths Marshall uses.
+/// Works out which RTSP address a camera serves, trying the paths its make uses.
 public enum StreamFinder {
-    /// Smaller H.264 streams first: they are plenty for following people and cheap to decode.
-    public static func candidates(host: String) -> [String] {
-        [
-            "rtsp://\(host):8557/h264",   // Marshall CV630-IP family, stream 2 (1080p H.264)
-            "rtsp://\(host):554/live/av1", // Marshall CV605 family, sub stream
-            "rtsp://\(host):554/live/av0", // Marshall CV605 family, main stream
-            "rtsp://\(host):8556/h264",   // CV630-IP stream 3 (640x360)
-            "rtsp://\(host):8554/hevc",   // CV630-IP main (4K H.265)
-            "rtsp://\(host):554/1",
-            "rtsp://\(host):554/2",
-            "rtsp://\(host):554/stream1",
-        ]
+    /// The make's own addresses first (smaller H.264 streams are plenty for following people and
+    /// cheap to decode). A camera nobody has named the make of gets every make's addresses.
+    public static func candidates(host: String, make: CameraMake = .marshall) -> [String] {
+        let others: [CameraMake] = make == .marshall ? [.avipas2000, .canon] : []
+        return ([make] + others).flatMap { $0.streamPaths(host: host) }
     }
-
-    public static let defaultLogins: [(String, String)] = [("admin", "9999"), ("admin", "admin")]
 
     public struct Found: Sendable, Equatable {
         public var url: String
@@ -129,23 +120,25 @@ public enum StreamFinder {
     }
 
     /// Tries each address (and the factory logins, unless a login is given). Returns the first that works.
-    public static func find(host: String, user: String?, password: String?) async -> Result<Found, RTSPError> {
-        let logins: [(String?, String?)] = (user?.isEmpty == false) ? [(user, password)] : defaultLogins.map { ($0.0, $0.1) }
-        var lastError = RTSPError.cannotConnect("no answer")
-        for candidate in candidates(host: host) {
+    public static func find(host: String, make: CameraMake = .marshall, user: String?, password: String?) async -> Result<Found, RTSPError> {
+        let factory: [(String?, String?)] = make.factoryLogins.map { ($0.user, $0.password) }
+        let logins: [(String?, String?)] = (user?.isEmpty == false) ? [(user, password)] : (factory.isEmpty ? [(nil, nil)] : factory)
+        var worst = RTSPError.cannotConnect("no answer")
+        for candidate in candidates(host: host, make: make) {
             for (u, p) in logins {
                 guard let url = RTSPURL(candidate, user: u, password: p) else { continue }
                 do {
                     let v = try await RTSPClient(url: url).describeOnly(timeout: 2)
                     return .success(Found(url: candidate, user: u, password: p, codec: v.codec))
                 } catch let e as RTSPError {
-                    lastError = e
+                    // A refused login says more than a closed port tried after it.
+                    if worst != .needsPassword { worst = e }
                     if case .cannotConnect = e { break }  // port closed: other logins won't help
                 } catch {
                     break
                 }
             }
         }
-        return .failure(lastError)
+        return .failure(worst)
     }
 }

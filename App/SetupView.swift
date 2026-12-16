@@ -89,7 +89,8 @@ struct FindDevicesPanel: View {
                     Image(systemName: d.kind == .camera ? "video" : "rectangle.connected.to.line.below")
                         .foregroundStyle(Palette.muted)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(d.kind == .camera ? "Camera" : "Switcher").font(.caption).bold()
+                        Text(d.kind == .camera ? d.make.flatMap { $0 == .marshall ? nil : "\($0.shortName) camera" } ?? "Camera" : "Switcher")
+                            .font(.caption).bold()
                         Text(d.host).font(.caption2).foregroundStyle(Palette.muted)
                     }
                     Spacer()
@@ -130,6 +131,15 @@ struct CameraEditor: View {
                 if camera.kind == .network {
                     TextField("Address", text: $camera.host, prompt: Text("for example 192.168.1.101"))
                         .onSubmit { camera.streamURL = ""; model.updateCamera(camera, restart: true); model.findStream(for: camera.id) }
+                    Picker("Make", selection: Binding(
+                        get: { camera.make },
+                        set: { make in
+                            controlCheck = nil
+                            model.updateCamera(camera, restart: false)
+                            model.chooseMake(make, for: camera.id)
+                        })) {
+                        ForEach(CameraMake.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
                     Picker("Switcher input", selection: $camera.switcherInput) {
                         Text("Not on the switcher").tag(Int?.none)
                         ForEach(1...24, id: \.self) { n in Text("Input \(n)").tag(Int?.some(n)) }
@@ -158,17 +168,21 @@ struct CameraEditor: View {
                     }
                     if let r = model.findResults[camera.id] { Text(r).foregroundStyle(Palette.muted) }
                     if let controlCheck { Text(controlCheck).foregroundStyle(Palette.muted) }
-                    TextField("Camera login name", text: $camera.username, prompt: Text("Marshall's usual is admin"))
+                    TextField("Camera login name", text: $camera.username, prompt: Text(camera.make.loginHint))
                         .onSubmit { model.updateCamera(camera, restart: true) }
                     SecureField("Camera password", text: $password)
-                        .onSubmit { model.setPassword(password, for: camera.id) }
+                        .onSubmit {
+                            model.updateCamera(camera, restart: false)
+                            model.setPassword(password, for: camera.id)
+                            if camera.streamURL.isEmpty { model.findStream(for: camera.id) }
+                        }
                     if model.isOnFactoryPassword(camera.id) {
                         Label("Still on the factory password. It works, but anyone on the network can reach this camera until the church changes it on the camera and types the new one here.",
                               systemImage: "exclamationmark.triangle")
                             .font(.caption).foregroundStyle(.orange)
                     }
                 } header: { Text("Connection") } footer: {
-                    Text("Spotter tries Marshall's usual video addresses and factory logins on its own. Only type a login if someone changed it.")
+                    Text(camera.make.connectionHelp)
                 }
 
                 Section("Advanced") {
@@ -176,11 +190,13 @@ struct CameraEditor: View {
                         .onSubmit { model.updateCamera(camera, restart: true) }
                     TextField("Control port", value: $camera.viscaPort, format: .number.grouping(.never))
                         .onSubmit { model.updateCamera(camera, restart: true) }
-                    Picker("Control message style", selection: $camera.framing) {
-                        Text("Marshall / Sony (normal)").tag(ViscaFraming.sonyHeader)
-                        Text("Bare VISCA").tag(ViscaFraming.raw)
+                    if camera.make != .canon {
+                        Picker("Control message style", selection: $camera.framing) {
+                            Text("Marshall / Sony (normal)").tag(ViscaFraming.sonyHeader)
+                            Text("Bare VISCA").tag(ViscaFraming.raw)
+                        }
+                        .onChange(of: camera.framing) { model.updateCamera(camera, restart: true) }
                     }
-                    .onChange(of: camera.framing) { model.updateCamera(camera, restart: true) }
                     Stepper("Fastest pan speed: \(camera.maxPanSpeed)", value: $camera.maxPanSpeed, in: 4...24)
                         .onChange(of: camera.maxPanSpeed) { model.updateCamera(camera, restart: true) }
                     Stepper("Fastest tilt speed: \(camera.maxTiltSpeed)", value: $camera.maxTiltSpeed, in: 4...24)
@@ -314,8 +330,15 @@ struct CameraEditor: View {
         }
         .formStyle(.grouped)
         .onAppear { password = model.password(for: camera.id) }
-        .onChange(of: model.camera(camera.id)) { _, updated in
+        .onChange(of: model.camera(camera.id)) { old, updated in
             guard let updated else { return }
+            // Choosing a make, or Spotter working it out, changes how the camera is reached.
+            if let old, old.make != updated.make {
+                camera.make = updated.make
+                camera.viscaPort = updated.viscaPort
+                camera.framing = updated.framing
+                camera.streamURL = updated.streamURL
+            }
             if camera.streamURL.isEmpty && !updated.streamURL.isEmpty { camera.streamURL = updated.streamURL }
             if camera.username.isEmpty && !updated.username.isEmpty { camera.username = updated.username }
             camera.shots = updated.shots

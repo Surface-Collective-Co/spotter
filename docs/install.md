@@ -1,8 +1,8 @@
 # Putting Spotter on the church Mac
 
 You need a Mac (Apple silicon, macOS 14 or newer) on the same network as the cameras and the
-switcher. Spotter works with PTZ cameras that take VISCA over IP and send RTSP video (it was built
-on Marshall cameras), and optionally a Ross Carbonite switcher.
+switcher. Spotter works with Marshall, AViPAS and Canon PTZ cameras, and others that take VISCA over
+IP and send RTSP video, and optionally a Ross Carbonite switcher.
 
 1. Download the newest signed copy from **https://surface-collective.co/spotter** and double-click it.
    (Or build your own from the source: see the README.)
@@ -20,7 +20,13 @@ checks straight away.
 ## First setup (about 15 minutes)
 1. Click **Setup → Cameras**. Type each camera's address (its IP address, for example
    `192.168.1.101`). Press **Find the video** and **Check camera control** on each.
+   - Spotter works out what make the camera is. If it guesses wrong, choose it next to **Make**.
    - If the video isn't found, the camera's login may not be the factory one: type it in.
+   - **Canon** cameras have no factory login. On the camera's web page, add a user under
+     **System → Security → User Management** and allow it camera control and video, then type that
+     name and password in Spotter. RTP has to be on under **System → Server → RTP**, and the camera
+     can't be in standby.
+   - **AViPAS AV-2000** models: in the camera's on-screen menu, set the VISCA option to **Over IP**.
    - Marshall cameras send their main video at `rtsp://<address>:8557/h264`. After a Marshall
      firmware update, use **Reboot** on the camera's web page, or its focus can stay broken.
 2. Set each camera's **Switcher input** (which input it's plugged into on the Carbonite).

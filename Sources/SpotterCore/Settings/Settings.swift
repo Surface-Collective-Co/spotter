@@ -281,7 +281,10 @@ public struct CameraConfig: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var kind: CameraKind
+    /// Who made it, which decides how Spotter talks to it.
+    public var make: CameraMake = .marshall
     public var host: String
+    /// Where control messages go: a VISCA port, or the web port on a Canon.
     public var viscaPort: Int
     public var framing: ViscaFraming
     /// Leave blank to let Spotter find the camera's video address.
@@ -561,7 +564,7 @@ extension CameraConfig {
     enum CodingKeys: String, CodingKey {
         case id, name, kind, host, viscaPort, framing, streamURL, username, switcherInput
         case maxPanSpeed, maxTiltSpeed, invertPan, invertTilt, shots, moves, stageZone
-        case framingVerticalOffset, framingSizeOffset, lens, idleShotID
+        case framingVerticalOffset, framingSizeOffset, lens, idleShotID, make
     }
 
     public init(from decoder: Decoder) throws {
@@ -587,6 +590,7 @@ extension CameraConfig {
                   framingSizeOffset: try c.decodeIfPresent(Double.self, forKey: .framingSizeOffset) ?? 0)
         lens = try? c.decodeIfPresent(LensCalibration.self, forKey: .lens)
         idleShotID = try? c.decodeIfPresent(UUID.self, forKey: .idleShotID)
+        make = (try? c.decodeIfPresent(CameraMake.self, forKey: .make)) ?? .marshall
     }
 }
 

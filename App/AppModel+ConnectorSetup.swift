@@ -345,6 +345,10 @@ extension AppModel {
             let restart = c.maxPanSpeed != before.maxPanSpeed || c.maxTiltSpeed != before.maxTiltSpeed
                 || c.invertPan != before.invertPan || c.invertTilt != before.invertTilt
             updateCamera(c, restart: restart)
+            if c.make != before.make, c.streamURL.isEmpty, !c.host.isEmpty {
+                findStream(for: c.id, makeIsChosen: true)
+                said.append("looking for its video now")
+            }
         }
         if pin == true {
             let draft = c.stageZone ?? StageZone()

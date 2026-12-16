@@ -69,6 +69,12 @@ public enum ConnectorEdits {
 
     // MARK: Cameras
 
+    /// What Claude calls each make of camera.
+    static let makes: [(name: String, make: CameraMake)] = [
+        ("marshall", .marshall), ("avipas_1000", .avipas), ("avipas_2000", .avipas2000), ("canon", .canon),
+    ]
+    public static func makeName(_ make: CameraMake) -> String { makes.first { $0.make == make }?.name ?? make.rawValue }
+
     /// Changes to one camera. `otherNames` are the other cameras' names (names must differ).
     /// Shots are found by name; stage edges are percentages of the picture.
     public static func camera(_ c: inout CameraConfig, _ a: ToolArgs, otherNames: [String]) throws -> [String] {
@@ -84,6 +90,15 @@ public enum ConnectorEdits {
         if let host = a.string("address") {
             guard c.kind == .network else { throw EditProblem("The practice camera has no address.") }
             n.host = host; said.append(host.isEmpty ? "no address" : "address \(host)")
+        }
+        // Before the port and style, which a make sets to its usual ones.
+        if let name = a.string("camera_make") {
+            guard c.kind == .network else { throw EditProblem("The practice camera has no make.") }
+            guard let make = makes.first(where: { $0.name == name.lowercased() })?.make else {
+                throw EditProblem("camera_make must be \(makes.map(\.name).joined(separator: ", ")).")
+            }
+            if make != n.make { n.use(make) }
+            said.append("make: \(make.label)")
         }
         if let port = try ranged(a, "control_port", 1...65535, "control_port") { n.viscaPort = port; said.append("control port \(port)") }
         if let style = a.string("control_style") {

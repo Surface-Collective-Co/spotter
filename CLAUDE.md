@@ -1,11 +1,13 @@
 # Spotter: notes for Claude
 
-Native macOS app (SwiftUI, macOS 14+) that operates PTZ cameras (VISCA over IP, built on Marshall)
+Native macOS app (SwiftUI, macOS 14+) that operates PTZ cameras (Marshall and AViPAS
+over VISCA, Canon over its XC protocol)
 and a Ross Carbonite switcher for church services. Words people read in the app are plain language
 for church volunteers.
 
 ## Layout
-- `Sources/SpotterCore`: everything testable. VISCA over IP (`Visca/`), RossTalk + TSL tally
+- `Sources/SpotterCore`: everything testable. VISCA over IP (`Visca/`), camera makes
+  and the Canon driver (`Cameras/`), RossTalk + TSL tally
   (`Ross/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
   (`Director/`), settings (`Settings/`), practice camera + pretend VISCA camera (`Practice/`),
@@ -27,6 +29,9 @@ for church volunteers.
    person speaking on a stage works; keep it outside the repo (don't commit footage).
 
 ## Conventions
+- Everything above the camera drivers works in Marshall units (160 per degree, zoom 0…16384). Other makes
+  are converted inside their driver; what differs between makes lives in `CameraMake`.
+- AViPAS and Canon haven't been tried on real cameras: don't say they have until someone has.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

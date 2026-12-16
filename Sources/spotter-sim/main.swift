@@ -10,6 +10,8 @@ import SpotterCore
 //       A pretend Marshall camera: answers VISCA over IP and publishes video (through
 //       ffmpeg to an RTSP server such as mediamtx). The picture is a crop of a wide
 //       virtual stage, so pan/tilt/zoom really changes what you see.
+//       Other makes: --make avipas, --make avipas2000, or --make canon [--control-port 8080]
+//       [--login name:password]. `watch` takes the same options.
 //   spotter-sim switcher --port 7788 --tally-to 127.0.0.1:5727 [--inputs 4]
 //       A pretend Ross Carbonite: accepts RossTalk and sends TSL 3.1 tally.
 //   spotter-sim watch    --rtsp URL --visca-port N [--seconds 20]
@@ -62,9 +64,20 @@ func runCamera() {
     let width = 1280, height = 720
 
     let head = VirtualPTZ(wideFactor: 2.5, maxZoomFactor: 3, maxPanRate: 0.35)
-    let visca = FakeViscaCamera(head: head)
-    do { try visca.start(port: viscaPort) } catch { print("can't open VISCA port \(viscaPort): \(error)"); exit(1) }
-    print("VISCA listening on UDP \(visca.port)")
+    let make = CameraMake(rawValue: option("--make") ?? "marshall") ?? .marshall
+    let visca = FakeViscaCamera(head: head, make: make)
+    let canon = make == .canon ? FakeCanonCamera(head: head, login: option("--login").flatMap {
+        let p = $0.split(separator: ":", maxSplits: 1).map(String.init)
+        return p.count == 2 ? (p[0], p[1]) : nil
+    }) : nil
+    if let canon {
+        let port = UInt16(option("--control-port") ?? "8080") ?? 8080
+        canon.start(port: port)
+        print("Canon control on http://127.0.0.1:\(port)")
+    } else {
+        do { try visca.start(port: viscaPort) } catch { print("can't open VISCA port \(viscaPort): \(error)"); exit(1) }
+        print("VISCA listening on UDP \(visca.port)")
+    }
 
     let source = ClipSource(path: option("--video"))
     let canvas = CGRect(x: 0, y: 0, width: Double(width) * 2.5, height: Double(height) * 2.5)
@@ -85,7 +98,7 @@ func runCamera() {
     var frame = 0
     while ffmpeg.isRunning {
         let t = Date().timeIntervalSince(start)
-        head.advance(1 / fps)
+        if let canon { canon.advance(1 / fps) } else { head.advance(1 / fps) }
         // The "person" walks slowly across the stage and back.
         let phase = (1 - cos(2 * .pi * t / walk)) / 2
         let person = source.image(at: t)
@@ -222,9 +235,12 @@ func runWatch() {
     let viscaPort = UInt16(option("--visca-port") ?? "52381") ?? 52381
     let seconds = Double(option("--seconds") ?? "20") ?? 20
     let video = RTSPVideoSource(url: url)
-    let client = ViscaClient(host: url.host == "localhost" ? "127.0.0.1" : url.host, port: viscaPort)
-    let ptz = ViscaPTZ(client: client)
-    let cfg = CameraConfig(name: "Sim", host: url.host)
+    var cfg = CameraConfig(name: "Sim", host: url.host == "localhost" ? "127.0.0.1" : url.host)
+    cfg.use(CameraMake(rawValue: option("--make") ?? "marshall") ?? .marshall)
+    cfg.viscaPort = cfg.make == .canon ? Int(option("--control-port") ?? "8080") ?? 8080 : Int(viscaPort)
+    let login = (option("--login") ?? "").split(separator: ":", maxSplits: 1).map(String.init)
+    cfg.username = login.first ?? ""
+    let ptz = cfg.makePTZ(password: login.count == 2 ? login[1] : "")
     let op = CameraOperator(config: cfg, ptz: ptz, video: video)
     op.setJob(.follow(ShotSize(rawValue: option("--size") ?? "medium") ?? .medium))
     var frames = 0
