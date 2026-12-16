@@ -384,6 +384,9 @@ extension AppModel {
                 "hold_cameras_while_input_live": s.holdCamerasOnInput ?? 0, "lower_third_key": s.lowerThirdKey ?? 0,
                 "extra_buttons": s.extraSources.map { ["name": $0.name, "source": $0.source] },
                 "key_buttons": s.extraKeys.map { ["name": $0.name, "key": $0.keyNumber] as [String: Any] },
+                "lyrics_repair": ["on": s.keyRepair.enabled, "key": s.keyRepair.key, "blend": s.keyRepair.blend.rawValue,
+                                  "lyrics_input": s.keyRepair.input ?? 0, "recording_bank": s.keyRepair.controlBank,
+                                  "recording_number": s.keyRepair.controlNumber ?? 0] as [String: Any],
                 "problem": switcherMessage ?? NSNull()]
     }
 

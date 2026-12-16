@@ -18,6 +18,7 @@ final class ConnectorCoverageTests: XCTestCase {
             ("SavedMove", SavedMove(name: "x", start: PTZPosition(pan: 0, tilt: 0, zoom: 0), end: PTZPosition(pan: 0, tilt: 0, zoom: 0))),
             ("ServiceCue", ServiceCue(title: "x")),
             ("SwitcherConfig", SwitcherConfig()),
+            ("KeyRepairConfig", KeyRepairConfig()),
             ("CueSyncConfig", CueSyncConfig()),
             ("RemoteControlConfig", RemoteControlConfig()),
             ("ProgramFeedConfig", ProgramFeedConfig()),
@@ -163,6 +164,22 @@ final class ConnectorCoverageTests: XCTestCase {
         _ = try ConnectorEdits.switcher(&s, ToolArgs(["hold_cameras_while_input_live": 0, "lower_third_key": "none"]))
         XCTAssertNil(s.holdCamerasOnInput)
         XCTAssertNil(s.lowerThirdKey)
+    }
+
+    func testLyricsRepairEdits() throws {
+        var s = SwitcherConfig()
+        _ = try ConnectorEdits.switcher(&s, ToolArgs(["lyrics_repair": [
+            "on": true, "key": 2, "blend": "additive", "lyrics_input": 5, "recording_bank": 2, "recording_number": 7]]))
+        XCTAssertEqual(s.keyRepair, KeyRepairConfig(enabled: true, key: 2, blend: .additive, input: 5, controlBank: 2, controlNumber: 7))
+        let before = s
+        for bad: [String: Any] in [["blend": "glow"], ["on": false, "lyrics_input": 40], ["key": 5]] {
+            XCTAssertThrowsError(try ConnectorEdits.switcher(&s, ToolArgs(["lyrics_repair": bad])))
+            XCTAssertEqual(s, before)
+        }
+        _ = try ConnectorEdits.switcher(&s, ToolArgs(["lyrics_repair": ["lyrics_input": 0, "recording_number": 0]]))
+        XCTAssertNil(s.keyRepair.input)
+        XCTAssertNil(s.keyRepair.controlNumber)
+        XCTAssertTrue(s.keyRepair.enabled)
     }
 
     func testServiceSettingEdits() throws {

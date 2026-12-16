@@ -221,6 +221,28 @@ public enum ConnectorEdits {
             }
             said.append("key buttons: " + (n.extraKeys.isEmpty ? "none" : n.extraKeys.map { "\($0.name) (key \($0.keyNumber))" }.joined(separator: ", ")))
         }
+        if a.has("lyrics_repair") {
+            guard let o = a.object("lyrics_repair") else { throw EditProblem("lyrics_repair must be {on, key, blend, lyrics_input, recording_bank, recording_number}.") }
+            var r = n.keyRepair
+            if let v = try flag(o, "on") { r.enabled = v; said.append(v ? "lyrics repair on" : "lyrics repair off") }
+            if let v = try ranged(o, "key", 1...4, "key") { r.key = v; said.append("repairs key \(v)") }
+            if let v = o.string("blend") {
+                guard let b = KeyRepairConfig.Blend(rawValue: v.lowercased()) else {
+                    throw EditProblem("blend must be " + KeyRepairConfig.Blend.allCases.map(\.rawValue).joined(separator: ", ") + ".")
+                }
+                r.blend = b; said.append("lyrics blend \(b.rawValue.replacingOccurrences(of: "_", with: " "))")
+            }
+            if o.has("lyrics_input") {
+                if o.isNone("lyrics_input") { r.input = nil; said.append("lyrics input not set") }
+                else if let v = try ranged(o, "lyrics_input", KeyRepairConfig.inputs, "lyrics_input") { r.input = v; said.append("lyrics come in on input \(v)") }
+            }
+            if let v = try ranged(o, "recording_bank", KeyRepairConfig.banks, "recording_bank") { r.controlBank = v; said.append("recording in bank \(v)") }
+            if o.has("recording_number") {
+                if o.isNone("recording_number") { r.controlNumber = nil; said.append("no recording on the switcher") }
+                else if let v = try ranged(o, "recording_number", KeyRepairConfig.controls, "recording_number") { r.controlNumber = v; said.append("runs custom control \(v)") }
+            }
+            n.keyRepair = r
+        }
         s = n
         return said
     }

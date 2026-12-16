@@ -19,7 +19,11 @@ public enum RossTalk {
     public static func keyAutoOff(me: Int, key: Int) -> String { "KEYAUTOOFF ME:\(me):\(key)" }
     public static func keyAutoToggle(me: Int, key: Int) -> String { "KEYAUTO ME:\(me):\(key)" }
     public static func customControl(bank: Int, number: Int) -> String { "CC \(bank):\(String(format: "%02d", number))" }
-    public static func memory(me: Int, number: Int) -> String { "MEM \(me):\(String(format: "%02d", number))" }
+    /// Memories are numbered bank then register, so memory 19 is bank 1, register 9.
+    public static func memory(me: Int, number: Int) -> String { "MEM \(String(format: "%02d", number)):ME:\(me)" }
+    public static func keySource(me: Int, key: Int, source: String) -> String { "XPT ME:\(me):KEY:\(key):\(source)" }
+    /// NORMAL (the key's own setup), ADDITIVE or FULL.
+    public static func keyMode(me: Int, key: Int, mode: String) -> String { "KEYMODE ME:\(me):\(key):\(mode)" }
     public static func aux(bus: Int, source: String) -> String { "XPT AUX:\(bus):\(source)" }
     public static let fadeToBlack = "FTB"
 
@@ -38,10 +42,10 @@ public enum RossTalk {
             guard let bank = Int(parts[1]), let num = Int(parts[2]) else { return nil }
             return [customControl(bank: bank, number: num)]
         case "MEM" where parts.count == 2:
-            guard let num = Int(parts[1]) else { return nil }
+            guard let num = Int(parts[1]), (0...99).contains(num) else { return nil }
             return [memory(me: defaultME, number: num)]
         case "MEM" where parts.count == 3:
-            guard let me = Int(parts[1]), let num = Int(parts[2]) else { return nil }
+            guard let me = Int(parts[1]), let num = Int(parts[2]), (0...99).contains(num) else { return nil }
             return [memory(me: me, number: num)]
         case "AUX" where parts.count == 3:
             guard let bus = Int(parts[1]), !parts[2].isEmpty else { return nil }

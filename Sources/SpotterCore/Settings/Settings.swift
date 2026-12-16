@@ -370,18 +370,27 @@ public struct SwitcherConfig: Codable, Hashable, Sendable {
     public var modeBasedTransitions: Bool
     /// Optional switcher input (e.g. Slides IN:4); when live on Program, cameras hold still.
     public var holdCamerasOnInput: Int?
+    /// Puts the lyrics key right whenever lyrics come on.
+    public var keyRepair: KeyRepairConfig
 
     public init(enabled: Bool = false, host: String = "", port: Int = Int(RossTalk.defaultPort), me: Int = 1,
                 tallyPort: Int = Int(TSL31.defaultPort), smoothTakes: Bool = true, transitionFrames: Int = 30,
                 extraSources: [SwitcherButtonConfig] = [], lowerThirdKey: Int? = nil,
                 extraKeys: [SwitcherKeyConfig] = SwitcherConfig.standardKeys, autoSwitchWorship: Bool = false,
-                modeBasedTransitions: Bool = false, holdCamerasOnInput: Int? = nil, autoSwitchInvitation: Bool = false) {
+                modeBasedTransitions: Bool = false, holdCamerasOnInput: Int? = nil, autoSwitchInvitation: Bool = false,
+                keyRepair: KeyRepairConfig = KeyRepairConfig()) {
         self.enabled = enabled; self.host = host; self.port = port; self.me = me; self.tallyPort = tallyPort
         self.smoothTakes = smoothTakes; self.transitionFrames = transitionFrames
         self.extraSources = extraSources; self.lowerThirdKey = lowerThirdKey
         self.extraKeys = extraKeys; self.autoSwitchWorship = autoSwitchWorship
         self.modeBasedTransitions = modeBasedTransitions; self.holdCamerasOnInput = holdCamerasOnInput
         self.autoSwitchInvitation = autoSwitchInvitation
+        self.keyRepair = keyRepair
+    }
+
+    /// What the church calls the key that gets repaired ("Lyrics").
+    public var repairedKeyName: String {
+        extraKeys.first { $0.keyNumber == keyRepair.key && !$0.name.isEmpty }?.name ?? "Lyrics"
     }
 
     /// The parts of the service where Spotter may switch cameras by itself.
@@ -597,7 +606,7 @@ extension CameraConfig {
 extension SwitcherConfig {
     enum CodingKeys: String, CodingKey {
         case enabled, host, port, me, tallyPort, smoothTakes, transitionFrames, extraSources, lowerThirdKey
-        case extraKeys, autoSwitchWorship, modeBasedTransitions, holdCamerasOnInput, autoSwitchInvitation
+        case extraKeys, autoSwitchWorship, modeBasedTransitions, holdCamerasOnInput, autoSwitchInvitation, keyRepair
     }
 
     public init(from decoder: Decoder) throws {
@@ -621,7 +630,8 @@ extension SwitcherConfig {
                   autoSwitchWorship: try c.decodeIfPresent(Bool.self, forKey: .autoSwitchWorship) ?? false,
                   modeBasedTransitions: try c.decodeIfPresent(Bool.self, forKey: .modeBasedTransitions) ?? false,
                   holdCamerasOnInput: try c.decodeIfPresent(Int.self, forKey: .holdCamerasOnInput),
-                  autoSwitchInvitation: try c.decodeIfPresent(Bool.self, forKey: .autoSwitchInvitation) ?? false)
+                  autoSwitchInvitation: try c.decodeIfPresent(Bool.self, forKey: .autoSwitchInvitation) ?? false,
+                  keyRepair: (try? c.decodeIfPresent(KeyRepairConfig.self, forKey: .keyRepair)) ?? KeyRepairConfig())
     }
 }
 

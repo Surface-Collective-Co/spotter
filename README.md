@@ -19,7 +19,8 @@ one-tap control of the switcher.
   and framing that eases in and out like a patient operator.
 - **On-air aware:** TSL 3.1 tally from the switcher tells Spotter which camera is live, so it never
   jumps a live shot.
-- **Easy switcher:** big picture buttons that send RossTalk (smooth mix or cut).
+- **Easy switcher:** big picture buttons that send RossTalk (smooth mix or cut), and lyrics that get
+  put right if someone changes their key by accident.
 - **Shots and moves:** saved framings, and slow pushes and pans that ease in and out.
 - **Learn mode:** watch how your volunteers run the cameras, get a report, and learn the good parts.
 - **Phone and Claude:** control it from a paired phone, or connect Claude to it.

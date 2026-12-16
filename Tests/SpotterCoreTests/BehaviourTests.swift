@@ -561,6 +561,7 @@ final class RemoteControlRouterTests: XCTestCase {
         XCTAssertEqual(RemoteControlRouter.parse(requestLine: "POST /auto-switch/on HTTP/1.1"), .autoSwitch(true))
         XCTAssertEqual(RemoteControlRouter.parse(requestLine: "POST /key/2/toggle HTTP/1.1"), .key(2, nil))
         XCTAssertEqual(RemoteControlRouter.parse(requestLine: "POST /key/1/on HTTP/1.1"), .key(1, true))
+        XCTAssertEqual(RemoteControlRouter.parse(requestLine: "GET /lyrics/fix HTTP/1.1"), .fixLyrics)
         XCTAssertNil(RemoteControlRouter.parse(requestLine: "GET /unknown/path HTTP/1.1"))
     }
 
@@ -575,8 +576,9 @@ final class RemoteControlRouterTests: XCTestCase {
 final class RossCarboniteTests: XCTestCase {
     func testSpecialCommandsAndModeTransitionRates() {
         XCTAssertEqual(RossTalk.specialCommands(for: "CC:1:02", defaultME: 1), ["CC 1:02"])
-        XCTAssertEqual(RossTalk.specialCommands(for: "MEM:5", defaultME: 1), ["MEM 1:05"])
-        XCTAssertEqual(RossTalk.specialCommands(for: "MEM:2:12", defaultME: 1), ["MEM 2:12"])
+        XCTAssertEqual(RossTalk.specialCommands(for: "MEM:5", defaultME: 1), ["MEM 05:ME:1"])
+        XCTAssertEqual(RossTalk.specialCommands(for: "MEM:2:12", defaultME: 1), ["MEM 12:ME:2"])
+        XCTAssertNil(RossTalk.specialCommands(for: "MEM:100", defaultME: 1))
         XCTAssertEqual(RossTalk.specialCommands(for: "AUX:1:IN:4", defaultME: 1), ["XPT AUX:1:IN:4"])
         XCTAssertNil(RossTalk.specialCommands(for: "IN:1", defaultME: 1))
 

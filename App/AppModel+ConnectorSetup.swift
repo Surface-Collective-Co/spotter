@@ -127,7 +127,7 @@ extension AppModel {
         if rehearsal { return .text("Rehearsal is on, so this only went in the timeline: \(done.lowercased())") }
         for _ in 0..<10 {
             try? await Task.sleep(nanoseconds: 150_000_000)
-            if !isSendingSwitcherCommand { break }
+            if !isSendingSwitcherCommand && keyTask == nil { break }
         }
         if let problem = switcherMessage { return .error("The switcher didn't take it: \(problem)") }
         return .text(done)
@@ -165,6 +165,11 @@ extension AppModel {
             let k = try keyNumber(a.string("key"))
             setKey(k.number, show: action == "key_on")
             return await switcherOutcome("\(k.name) \(action == "key_on" ? "is on" : "is off").")
+        case "fix_lyrics":
+            try switcherReady()
+            guard fixLyricsTitle != nil else { throw EditProblem("Lyrics repair is off. Turn it on with change_switcher lyrics_repair {on: true}.") }
+            fixLyrics()
+            return await switcherOutcome("The \(switcher.repairedKeyName) key's settings were sent to the switcher again. Spotter can't read them back, so ask the person whether it looks right.")
         case "prepare_backup_shot":
             guard let ref = recoveryShot, let cam = camera(ref.cameraID) else {
                 throw EditProblem("There's no backup shot for \(mode.title). Set one with change_service_settings backup_shot.")
@@ -191,7 +196,7 @@ extension AppModel {
             setAutoArmed(false)
             return .text("Automatic switching is off; cameras change only when someone presses a button.")
         default:
-            throw EditProblem("action must be show, get_ready, show_next, fade_to_black, key_on, key_off, arm_auto_switching or disarm_auto_switching.")
+            throw EditProblem("action must be show, get_ready, show_next, fade_to_black, key_on, key_off, fix_lyrics, arm_auto_switching or disarm_auto_switching.")
         }
     }
 

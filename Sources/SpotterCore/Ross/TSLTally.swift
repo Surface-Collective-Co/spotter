@@ -77,6 +77,8 @@ public final class TallyBoard: @unchecked Sendable {
     }
 
     public func isOnProgram(input: Int) -> Bool { lock.withLock { entries[input]?.program ?? false } }
+    /// Whether this input is on program, or nil if the switcher hasn't said anything about it.
+    public func programState(input: Int) -> Bool? { lock.withLock { entries[input]?.program } }
     public func isOnPreview(input: Int) -> Bool { lock.withLock { entries[input]?.preview ?? false } }
     public func label(input: Int) -> String? { lock.withLock { entries[input]?.label } }
 

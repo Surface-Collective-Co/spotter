@@ -107,6 +107,10 @@ final class AppModel {
     @ObservationIgnored private var lastProposal: Int?
     @ObservationIgnored private var cuePoll: Task<Void, Never>?
     @ObservationIgnored private var cueChanges = ProPresenterSlideChanges()
+    /// A lyrics key repair on its way to the switcher, and the key it will turn on at the end.
+    @ObservationIgnored var keyTask: Task<Void, Never>?
+    @ObservationIgnored var keyComingOn: Int?
+    @ObservationIgnored var lyricsWatch = LyricsWatch()
     @ObservationIgnored private var pendingLyricsKey: (key: Int, show: Bool, expiresAt: Double)?
     @ObservationIgnored private lazy var journal = ServiceJournal(settingsURL: store.url)
     var proPresenterStatus: String? {
@@ -269,6 +273,7 @@ final class AppModel {
         updateRecovery(s)
         stopQuietNudges()
         applyPendingLyricsKey()
+        watchForLyrics()
         updateAutoDirector(snapshots: s)
     }
 
@@ -337,6 +342,10 @@ final class AppModel {
                   let key = cueSync.worshipKeyer, (1...4).contains(key) {
             pendingLyricsKey = (key, m == .worship, ProcessInfo.processInfo.systemUptime + 3)
             applyPendingLyricsKey()
+        }
+        // Songs are about to start: have the key right before anyone turns lyrics on at the panel.
+        if previous != m, m == .worship, canRepairByItself, pendingLyricsKey?.key != settings.switcher.keyRepair.key {
+            fixLyrics()
         }
     }
 
@@ -792,6 +801,8 @@ final class AppModel {
         tslListener = nil
         if let previous = ross { Task { await previous.close() } }
         ross = nil
+        cancelKeyRepair()
+        lyricsWatch = LyricsWatch()
         onAir.resetSwitcher()
         pendingLyricsKey = nil
         lastReceivedTally = false
@@ -925,15 +936,25 @@ final class AppModel {
     }
 
     func toggleKey(_ keyNumber: Int) {
-        setKey(keyNumber, show: !activeKeys.contains(keyNumber))
+        setKey(keyNumber, show: !activeKeys.contains(keyNumber) && keyComingOn != keyNumber)
     }
 
     func setKey(_ keyNumber: Int, show: Bool) {
         let me = settings.switcher.me
+        let repair = settings.switcher.keyRepair
+        if keyNumber == repair.key {
+            // Lyrics go on only after the key has been put right, so nobody sees it wrong.
+            if show && repair.enabled { runKeyRepair(thenShow: keyNumber); return }
+            cancelKeyRepair()
+        }
         send([show ? RossTalk.keyAutoOn(me: me, key: keyNumber) : RossTalk.keyAutoOff(me: me, key: keyNumber)], onSent: {
-            if show { self.activeKeys.insert(keyNumber) } else { self.activeKeys.remove(keyNumber) }
-            if keyNumber == self.settings.switcher.lowerThirdKey { self.lowerThirdOn = show }
+            self.markKey(keyNumber, on: show)
         })
+    }
+
+    func markKey(_ keyNumber: Int, on: Bool) {
+        if on { activeKeys.insert(keyNumber) } else { activeKeys.remove(keyNumber) }
+        if keyNumber == settings.switcher.lowerThirdKey { lowerThirdOn = on }
     }
 
     static func parseCustomControl(_ source: String) -> (bank: Int, number: Int)? {
@@ -974,6 +995,31 @@ final class AppModel {
                 let message = await ross.lastError ?? "Couldn't reach the switcher."
                 if self.ross === ross { switcherMessage = message }
             }
+        }
+    }
+
+    func sendWhenRehearsing(_ lines: [String]) { send(lines) }
+
+    /// Sends once the switcher is free, so a repair never blocks (or is blocked by) a camera
+    /// change. False if it was cancelled, couldn't be sent, or the switcher stayed busy.
+    func sendWhenFree(_ lines: [String]) async -> Bool {
+        guard let ross else { switcherMessage = "Set up the switcher's address first (Setup → Switcher)."; return false }
+        let giveUp = ProcessInfo.processInfo.systemUptime + 3
+        while isSendingSwitcherCommand {
+            guard !Task.isCancelled, self.ross === ross, ProcessInfo.processInfo.systemUptime < giveUp else { return false }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        guard !Task.isCancelled, !rehearsal, self.ross === ross else { return false }
+        isSendingSwitcherCommand = true
+        switcherMessage = nil
+        defer { if self.ross === ross { isSendingSwitcherCommand = false } }
+        do {
+            try await ross.send(lines)
+            return self.ross === ross
+        } catch {
+            let message = await ross.lastError ?? "Couldn't reach the switcher."
+            if self.ross === ross { switcherMessage = message }
+            return false
         }
     }
 
@@ -1093,6 +1139,12 @@ final class AppModel {
             } else {
                 toggleKey(k)
             }
+            return (true, "{\"ok\":true}")
+        case .fixLyrics:
+            guard fixLyricsTitle != nil else {
+                return (false, "{\"ok\":false,\"error\":\"lyrics repair is off (Setup > Switcher > Keep lyrics looking right)\"}")
+            }
+            fixLyrics()
             return (true, "{\"ok\":true}")
         }
     }
@@ -1370,6 +1422,7 @@ final class AppModel {
     func setRehearsal(_ enabled: Bool) {
         rehearsal = enabled
         pendingLyricsKey = nil
+        cancelKeyRepair()
         autoArmed = false
         lastProposal = nil
         cuePrep = nil

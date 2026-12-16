@@ -708,6 +708,8 @@ struct SwitcherSetup: View {
                 }
             } header: { Text("Extra keyers (Lyrics, Logo…)") }
 
+            KeyRepairSection(s: $s)
+
             Section {
                 // Rows find their button by id, not by position: a name box still being edited
                 // when its button is removed must not read past the end of the list (it crashed).
@@ -761,6 +763,57 @@ struct SwitcherSetup: View {
         .formStyle(.grouped)
         .onAppear { if !loaded { s = model.switcher; loaded = true } }
         .onDisappear { model.updateSwitcher(s) }
+    }
+}
+
+/// Setup → Switcher → Keep lyrics looking right: what the lyrics key should be set to.
+struct KeyRepairSection: View {
+    @Environment(AppModel.self) private var model
+    @Binding var s: SwitcherConfig
+
+    var body: some View {
+        Section {
+            Toggle("Put the lyrics key right whenever lyrics come on", isOn: $s.keyRepair.enabled)
+            if s.keyRepair.enabled {
+                Picker("Lyrics are on", selection: $s.keyRepair.key) {
+                    ForEach(1...4, id: \.self) { Text("Key \($0)").tag($0) }
+                }
+                Picker("Blend (the key's Mode)", selection: $s.keyRepair.blend) {
+                    Text("Normal (most churches)").tag(KeyRepairConfig.Blend.normal)
+                    Text("Additive (adds light, like a blend mode)").tag(KeyRepairConfig.Blend.additive)
+                    Text("Full (a solid box)").tag(KeyRepairConfig.Blend.full)
+                    Text("Leave it alone").tag(KeyRepairConfig.Blend.leaveAlone)
+                }
+                Picker("Lyrics come in on", selection: $s.keyRepair.input) {
+                    Text("Not set").tag(Int?.none)
+                    ForEach(KeyRepairConfig.inputs, id: \.self) { Text("Input \($0)").tag(Int?.some($0)) }
+                }
+                Toggle("Also run a recording made on the switcher", isOn: Binding(
+                    get: { s.keyRepair.controlNumber != nil },
+                    set: { s.keyRepair.controlNumber = $0 ? 1 : nil }))
+                if let number = s.keyRepair.controlNumber {
+                    Stepper("Bank \(s.keyRepair.controlBank)", value: $s.keyRepair.controlBank, in: KeyRepairConfig.banks)
+                    Stepper("Custom control \(number)", value: Binding(
+                        get: { number }, set: { s.keyRepair.controlNumber = $0 }), in: KeyRepairConfig.controls)
+                }
+                Button("Save and try it now") {
+                    model.updateSwitcher(s)
+                    model.fixLyrics()
+                }
+                .disabled(!s.enabled || s.host.isEmpty)
+                if let problem = model.switcherMessage {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.onAir)
+                }
+            }
+        } header: { Text("Keep lyrics looking right") } footer: {
+            Text("""
+            If someone changes the lyrics key by accident on the switcher's panel, Spotter puts it back: each time lyrics \
+            come on, when Worship starts, and when you press Fix \(s.repairedKeyName). Choosing the input the lyrics come in \
+            on also fixes a wrong source, and (with tally) lets Spotter notice lyrics turned on at the panel. Spotter can't set \
+            the key's transparency, clip, gain or mask by itself. A recording on the switcher covers those: see “Keep \
+            lyrics looking right” in the install guide. Try it with no service running.
+            """)
+        }
     }
 }
 
@@ -898,6 +951,7 @@ struct AutomationSetup: View {
                     • http://127.0.0.1:\(remote.port)/camera/1/move/Pan%20band (play a move; camera/1/stop stops it)
                     • http://127.0.0.1:\(remote.port)/switcher/take/IN:1 (or cut, auto, ftb)
                     • http://127.0.0.1:\(remote.port)/key/1/toggle (or on, off)
+                    • http://127.0.0.1:\(remote.port)/lyrics/fix (put the lyrics key right)
                     • http://127.0.0.1:\(remote.port)/auto-switch/on (or off)
                     • http://127.0.0.1:\(remote.port)/learn/on (or off): watch the operators
                     • http://127.0.0.1:\(remote.port)/status

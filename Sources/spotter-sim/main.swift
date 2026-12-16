@@ -172,18 +172,22 @@ final class ClipSource {
 // MARK: - Pretend switcher
 
 func runSwitcher() {
+    setvbuf(stdout, nil, _IOLBF, 0)  // each line straight away, also into a file
     let port = UInt16(option("--port") ?? "7788") ?? 7788
     let inputs = Int(option("--inputs") ?? "4") ?? 4
     let tallyTo = (option("--tally-to") ?? "127.0.0.1:5727").split(separator: ":")
     let tally = NWConnection(host: NWEndpoint.Host(String(tallyTo[0])), port: NWEndpoint.Port(String(tallyTo[1]))!, using: .udp)
     tally.start(queue: .global())
     var program = 1, preview = 2
+    // Key 1 starts out wrong, the way a volunteer might leave it.
+    let lyrics = Int(option("--lyrics-input") ?? "4") ?? 4
+    var keySource = lyrics, keyMode = "ADDITIVE", keyOn = false
     let lock = NSLock()
 
     func sendTally() {
-        let (pgm, pvw) = lock.withLock { (program, preview) }
+        let (pgm, pvw, key) = lock.withLock { (program, preview, keyOn ? keySource : 0) }
         for i in 1...inputs {
-            let e = TallyEntry(address: i, program: i == pgm, preview: i == pvw, label: "IN \(i)")
+            let e = TallyEntry(address: i, program: i == pgm || i == key, preview: i == pvw, label: "IN \(i)")
             tally.send(content: Data(TSL31.encode(e)), completion: .contentProcessed { _ in })
         }
     }
@@ -197,11 +201,20 @@ func runSwitcher() {
                 if f.count >= 5, f[3] == "IN", let n = Int(f[4]) {
                     if f[2] == "PST" { preview = n } else if f[2] == "PGM" { program = n }
                 }
+                if f.count == 6, f[2] == "KEY", f[3] == "1", f[4] == "IN", let n = Int(f[5]) {
+                    if n != keySource { keyMode = "NORMAL" }
+                    keySource = n
+                }
+            case "KEYMODE":
+                let f = (parts.count > 1 ? parts[1] : "").split(separator: ":").map(String.init)
+                if f.count == 4, f[2] == "1" { keyMode = f[3] }
+            case "KEYAUTOON" where parts.last?.hasSuffix(":1") == true: keyOn = true
+            case "KEYAUTOOFF" where parts.last?.hasSuffix(":1") == true: keyOn = false
             case "MECUT", "MEAUTO":
                 swap(&program, &preview)
             default: break
             }
-            print("RossTalk: \(line)   → program IN:\(program), preview IN:\(preview)")
+            print("RossTalk: \(line)   → program IN:\(program), preview IN:\(preview), key 1 \(keyOn ? "ON" : "off") IN:\(keySource) \(keyMode)")
         }
         sendTally()
     }
@@ -225,6 +238,14 @@ func runSwitcher() {
     listener.start(queue: .global())
     print("Pretend Ross switcher: RossTalk on TCP \(port), tally to \(tallyTo.joined(separator: ":"))")
     Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in sendTally() }
+    // --panel-lyrics 10: after 10 seconds someone at the panel turns lyrics on, with the wrong blend.
+    if let wait = option("--panel-lyrics").flatMap(Double.init) {
+        Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { _ in
+            lock.withLock { keyMode = "ADDITIVE"; keyOn = true }
+            print("Panel: lyrics on, key 1 ADDITIVE")
+            sendTally()
+        }
+    }
     RunLoop.main.run()
 }
 
