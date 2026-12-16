@@ -29,14 +29,17 @@ one-tap control of the switcher.
 
 | Gear | Tested on the real thing? |
 | --- | --- |
-| Marshall CV630-IP cameras | **Yes** |
+| Marshall CV630-IP cameras | **In use**, some checks still open |
 | Marshall CV605 and CV625 cameras | Not yet |
 | AViPAS AV-1000 and AV-2000 cameras | Not yet |
 | Canon CR-N and CR-X cameras | Not yet |
 | Other cameras with VISCA over IP and RTSP video | Not yet, but should work |
 
-It also runs a Ross Carbonite switcher. Every model, what to expect, and how to tell us it worked:
+It also runs a Ross Carbonite switcher. Every model, and 20 checks for each:
 [docs/compatibility.md](docs/compatibility.md).
+
+**Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).**
+It takes about five minutes, and it's how the other boxes get ticked.
 
 ## Get it
 

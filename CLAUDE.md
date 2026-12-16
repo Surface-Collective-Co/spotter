@@ -32,7 +32,9 @@ for church volunteers.
 - Everything above the camera drivers works in Marshall units (160 per degree, zoom 0…16384). Other makes
   are converted inside their driver; what differs between makes lives in `CameraMake`.
 - `docs/compatibility.md` lists every model and whether it's been tested on a real one (README has the short
-  version). Update both when support is added or someone reports back; never mark one tested without a report.
+  version). Update both when support is added or someone reports back; never tick a check without a report or a record of it on real gear.
+  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks: change the two together. A new
+  camera feature gets a new check. Reports arrive as issues labelled `camera report`; close them once the table is updated.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

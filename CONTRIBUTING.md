@@ -3,6 +3,12 @@
 Thanks for helping. Spotter runs cameras during real services, so the bar is "a volunteer can
 trust it on a Sunday".
 
+## No code needed: test a camera
+
+The most useful thing most people can do is try Spotter with their camera and
+[fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
+[docs/compatibility.md](docs/compatibility.md) shows what still needs checking.
+
 ## Before a pull request
 
 Run all of these and make sure they pass:
