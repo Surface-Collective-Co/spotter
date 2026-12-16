@@ -18,6 +18,8 @@ public final class VirtualPTZ: PTZControl, @unchecked Sendable {
     public let maxPanRate: Double
     private var panSpeed = 0.0, tiltSpeed = 0.0, zoomSpeed = 0.0
     private var glide: (target: PTZPosition, speed: Double)?
+    /// Color, brightness and focus, pretended too.
+    public let picture = PretendPicture()
     private let lock = NSLock()
     public private(set) var commandCount = 0
 
@@ -126,6 +128,7 @@ public final class VirtualPTZ: PTZControl, @unchecked Sendable {
 
     /// Moves time forward.
     public func advance(_ dt: Double) {
+        picture.advance(dt)
         lock.withLock {
             if let g = glide {
                 var t = Self.decode(g.target, maxZoom: maxZoomFactor)

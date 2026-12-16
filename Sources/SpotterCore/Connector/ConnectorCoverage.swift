@@ -61,6 +61,22 @@ public enum ConnectorCoverage {
         "CameraConfig.framingSizeOffset": .tool("change_camera"),
         "CameraConfig.lens": .tool("learn_the_room"),
         "CameraConfig.idleShotID": .tool("change_camera"),
+        "CameraConfig.looks": .tool("camera_looks"),
+
+        // Color and brightness: a saved look holds whatever the camera was set to
+        "SavedLook.id": .internalOnly,
+        "SavedLook.name": .tool("camera_looks"),
+        "SavedLook.picture": .tool("camera_looks"),
+        "PictureSettings.whiteBalance": .tool("change_camera_picture"),
+        "PictureSettings.exposure": .tool("change_camera_picture"),
+        "PictureSettings.backlight": .tool("change_camera_picture"),
+        "PictureSettings.red": .tool("change_camera_picture"),
+        "PictureSettings.blue": .tool("change_camera_picture"),
+        "PictureSettings.colorStrength": .tool("change_camera_picture"),
+        "PictureSettings.brightness": .tool("change_camera_picture"),
+        "PictureSettings.iris": .tool("change_camera_picture"),
+        "PictureSettings.shutter": .tool("change_camera_picture"),
+        "PictureSettings.gain": .tool("change_camera_picture"),
 
         // A camera's stage area
         "StageZone.minX": .tool("change_camera"),

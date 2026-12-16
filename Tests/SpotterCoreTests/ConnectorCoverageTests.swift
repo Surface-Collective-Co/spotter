@@ -16,6 +16,8 @@ final class ConnectorCoverageTests: XCTestCase {
             ("StageZone", StageZone()),
             ("SavedShot", SavedShot(name: "x", position: PTZPosition(pan: 0, tilt: 0, zoom: 0))),
             ("SavedMove", SavedMove(name: "x", start: PTZPosition(pan: 0, tilt: 0, zoom: 0), end: PTZPosition(pan: 0, tilt: 0, zoom: 0))),
+            ("SavedLook", SavedLook(name: "x", picture: PictureSettings())),
+            ("PictureSettings", PictureSettings()),
             ("ServiceCue", ServiceCue(title: "x")),
             ("SwitcherConfig", SwitcherConfig()),
             ("KeyRepairConfig", KeyRepairConfig()),

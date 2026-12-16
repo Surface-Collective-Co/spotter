@@ -12,6 +12,17 @@ public final class FakeCanonCamera: @unchecked Sendable {
     private var going: [String: Double] = [:]      // hundredths of a degree per second, signed
     private var targets: [String: Int] = [:]
     private var requests: [[String: String]] = []
+    /// Color, brightness and focus, as a CR-N500 answers them.
+    private var picture: [String: String] = [
+        "shooting": "fullauto", "shooting.list": "fullauto,manual", "exp": "auto", "exp.list": "auto,manual",
+        "ae.brightness": "0", "ae.brightness.min": "-8", "ae.brightness.max": "8", "ae.brightness.list": "-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8",
+        "ae.photometry": "center", "ae.photometry.list": "center,spotlight,backlight",
+        "me.diaphragm.mode": "auto", "me.diaphragm.mode.list": "auto,manual", "me.diaphragm": "?", "me.diaphragm.list": "180,200,220,240,280,320,400,560,800,1100",
+        "me.shutter.mode": "auto", "me.shutter.mode.list": "auto,speed", "me.shutter": "?", "me.shutter.list": "60,75,100,120,250,500,1000,2000",
+        "me.gain.mode": "auto", "me.gain.mode.list": "auto,manual", "me.gain": "?", "me.gain.list": "0,15,30,60,90,120,180,240,330",
+        "wb": "auto", "wb.list": "auto,manual,wb_a,wb_b,daylight,tungsten,kelvin", "wb.action.list": "one_shot_a,one_shot_b", "wb.value": "512-480",
+        "focus": "auto", "focus.list": "auto,manual", "focus.action.list": "far,near,stop,one_shot",
+    ]
     private var refusal = 0
     private var nonce = 1
 
@@ -32,6 +43,8 @@ public final class FakeCanonCamera: @unchecked Sendable {
 
     /// Control requests carried out, oldest first.
     public var received: [[String: String]] { lock.withLock { requests } }
+    /// A color, brightness or focus setting, by Canon's name without the "c.1.".
+    public func pictureSetting(_ name: String) -> String? { lock.withLock { picture[name] } }
     /// Answer everything with this status from now on (0 = work normally).
     public func refuse(_ status: Int) { lock.withLock { refusal = status } }
     /// Forget the sign-in challenge handed out, as cameras do now and then.
@@ -103,6 +116,7 @@ public final class FakeCanonCamera: @unchecked Sendable {
                 c.1.zoom.d:=\(s.tightest)
                 c.1.zoom.speed.min:=0
                 c.1.zoom.speed.max:=15
+                \(picture.sorted { $0.key < $1.key }.map { "c.1.\($0.key):=\($0.value)" }.joined(separator: "\n"))
                 """.replacingOccurrences(of: "\n", with: "\r\n"))
             case "/-wvhttp-01-/control.cgi":
                 for (name, value) in r.query where !apply(name, value) { return reply(403) }
@@ -119,6 +133,19 @@ public final class FakeCanonCamera: @unchecked Sendable {
     /// Takes in speeds; false for a value a real one would refuse.
     private func apply(_ name: String, _ value: String) -> Bool {
         guard name.hasPrefix("c.1.") else { return false }
+        let own = String(name.dropFirst(4))
+        if own == "wb.value" {
+            let n = value.split(separator: "-").compactMap { Int($0) }
+            guard picture["wb"] == "manual", n.count == 2, n.allSatisfy({ (0...1023).contains($0) }) else { return false }
+            picture[own] = value
+            return true
+        }
+        if let allowed = picture[own + ".list"]?.split(separator: ",").map(String.init) {
+            guard allowed.contains(value) else { return false }
+            if ["wb", "exp"].contains(own), picture["shooting"] == "fullauto" { return false }
+            if !own.hasSuffix("action") { picture[own] = value }
+            return true
+        }
         let parts = name.dropFirst(4).split(separator: ".").map(String.init)
         guard let axis = parts.first, ["pan", "tilt", "zoom"].contains(axis) else { return false }
         if parts.count == 1 {

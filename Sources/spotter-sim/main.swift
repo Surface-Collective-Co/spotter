@@ -105,7 +105,7 @@ func runCamera() {
         let px = phase * (canvas.width - person.extent.width)
         let stage = person.transformed(by: CGAffineTransform(translationX: px, y: (canvas.height - person.extent.height) / 2))
             .composited(over: CIImage(color: CIColor(red: 0.05, green: 0.05, blue: 0.08)).cropped(to: canvas))
-        if let out = cropper.crop(stage, to: head.cropRect) {
+        if let out = cropper.crop(head.picture.shown(stage), to: head.cropRect) {
             CVPixelBufferLockBaseAddress(out, .readOnly)
             let base = CVPixelBufferGetBaseAddress(out)!
             let bpr = CVPixelBufferGetBytesPerRow(out)

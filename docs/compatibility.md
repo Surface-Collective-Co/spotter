@@ -1,14 +1,14 @@
 # What Spotter works with
 
-Last updated for version 0.17.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.18.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
-it takes about five minutes, and one check is still useful.
+it takes about ten minutes, and one check is still useful.
 
 ## PTZ cameras
 
 | Make | Models | Status | Control | Notes |
 | --- | --- | --- | --- | --- |
-| Marshall | CV630-IP | **In use, 5 of 20 checks confirmed** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
+| Marshall | CV630-IP | **In use, 5 of 28 checks confirmed** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
 | Marshall | CV605, CV625 | Not tested yet | VISCA over IP | |
 | AViPAS | AV-2010, AV-2020, AV-2030 | Not tested yet | VISCA over IP | Set the VISCA option to Over IP in the camera's on-screen menu. |
 | AViPAS | AV-1070, 1071, 1080, 1081, 1082, 1250, 1280, 1281, 1361, 1362, 1560, 1562, 1563 | Not tested yet | VISCA over IP | Turning speeds aren't published, so following may need tuning. |
@@ -63,6 +63,22 @@ it takes about five minutes, and one check is still useful.
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | 19 | The room survey finishes | Setup → Room → **Start empty-room survey** (uses your own Claude key) | ✅ ² | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 20 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+### Picture and focus
+
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 21 | **Focus** switches between automatic and by hand, and shows which one it's on | Click the camera's name → Control | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 22 | **Focus now**, **Nearer** and **Farther** work, and stop when you let go | Same place, with the camera off air | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 23 | The Picture page shows the same settings as the camera's own menu | Click the camera's name → Picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 24 | White balance, red and blue change the picture | Picture → Unlock picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 25 | **Set white now** makes something white look white | Fill the picture with white paper first | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 26 | Brightness, iris, shutter and gain change the picture the right way (more is brighter) | Try each brightness mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 27 | A saved look comes back the same | Save this look, change things, then press its name | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 28 | Matching makes two cameras look alike | Point both at the same person, then Match another camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+Spotter only shows the settings a camera says it has. On a Marshall, color strength needs the image mode set to Custom in the
+camera's own menu. AViPAS doesn't publish its iris and shutter tables, so those show as plain numbers.
 
 ¹ Followed people at a real church, but was easily distracted by others as they arrived for a service. Following was changed
 in 0.11 to fix that; nobody has reported on it since.

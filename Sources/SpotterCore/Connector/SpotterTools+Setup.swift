@@ -9,6 +9,42 @@ extension SpotterTools {
     static func int(_ d: String) -> [String: Any] { ["type": "integer", "description": d] }
     static func choice(_ values: [String], _ d: String) -> [String: Any] { ["type": "string", "enum": values, "description": d] }
 
+    /// A camera's color, brightness and focus, and making cameras look alike.
+    static let picture: [[String: Any]] = [
+        ["name": "get_camera_picture",
+         "title": "See a camera's color, brightness and focus",
+         "description": "How a camera's picture is set now (white balance, red, blue, color strength, brightness mode, brightness, iris, shutter, gain, backlight, focus), which values it takes, its saved looks, and what its picture measures. With compare_with, also how its picture differs from another camera's right now. Use look_through_camera to see the picture itself.",
+         "inputSchema": obj(["camera": camera, "compare_with": str("Another camera's name or number (optional).")], required: ["camera"]),
+         "annotations": ["readOnlyHint": true]],
+        ["name": "change_camera_picture",
+         "title": "Change a camera's color or brightness",
+         "description": "Changes a camera's white balance, color or brightness. Give only what should change; get_camera_picture lists the values this camera takes. Red and blue only work with white_balance manual; iris, shutter and gain need a brightness_mode that leaves them to a person. set_white_now takes whatever fills the picture as white. put_back returns to how it was before the last match, look or copy. Refused while any camera is live on the screen.",
+         "inputSchema": obj(["camera": camera,
+                             "white_balance": choice(WhiteBalance.allCases.filter { $0 != .other }.map(\.rawValue), "How white is decided."),
+                             "brightness_mode": choice(ExposureMode.allCases.filter { $0 != .other }.map(\.rawValue), "Who decides the brightness."),
+                             "red": int("Red (the camera's own number)."), "blue": int("Blue (the camera's own number)."),
+                             "color_strength": int("How strong colors are."), "brightness": int("Correction in the automatic modes."),
+                             "iris": int("Iris value from get_camera_picture."), "shutter": int("Shutter value from get_camera_picture."),
+                             "gain": int("Gain value from get_camera_picture."), "backlight": bool("Brighten people in front of a bright background."),
+                             "set_white_now": bool("true to take what the camera sees as white."),
+                             "put_back": bool("true to undo the last match, look or copy.")], required: ["camera"])],
+        ["name": "focus_camera",
+         "title": "Focus a camera",
+         "description": "automatic: the camera keeps itself in focus. by_hand: focus stays where it is. once: focus on what's in the picture now, then stay there. Refused while any camera is live on the screen.",
+         "inputSchema": obj(["camera": camera, "focus": choice(["automatic", "by_hand", "once"], "What to do.")], required: ["camera", "focus"])],
+        ["name": "camera_looks",
+         "title": "Save and use looks",
+         "description": "A look is a camera's color and brightness saved under a name, like \"Sunday morning\". save: save how it's set now (same name = replace). use: change to it. delete: remove it. Leave camera out to save or use a look on every camera. Using one is refused while any camera is live on the screen.",
+         "inputSchema": obj(["action": choice(["save", "use", "delete"], "What to do."), "name": str("The look's name."),
+                             "camera": str("Camera name or number. Leave out for every camera (save and use only).")], required: ["action", "name"])],
+        ["name": "match_cameras",
+         "title": "Make a camera look like another",
+         "description": "Makes cameras look alike so cuts between them don't jump. by pictures (the usual way, works between makes): Spotter adjusts the camera's color and brightness while watching both pictures; point both cameras at the same person or thing first. by settings: copies the other camera's numbers (same make only). Matching can take a minute; if it's still going, look again with get_camera_picture. Refused while any camera is live on the screen.",
+         "inputSchema": obj(["camera": str("The camera to change (name or number), or \"all\" for every other camera."),
+                             "match_to": str("The camera it should look like (name or number)."),
+                             "by": choice(["pictures", "settings"], "How to match (pictures if left out).")], required: ["camera", "match_to"])],
+    ]
+
     static let operating: [[String: Any]] = [
         ["name": "set_service_moment",
          "title": "Change the service moment",

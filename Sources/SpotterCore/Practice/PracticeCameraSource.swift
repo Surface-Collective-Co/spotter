@@ -57,7 +57,7 @@ public final class PracticeCameraSource: NSObject, VideoSource, AVCaptureVideoDa
                 let now = ProcessInfo.processInfo.systemUptime
                 self.head.advance(min(0.2, now - last))
                 last = now
-                if let out = self.renderer.crop(image, to: self.head.cropRect) {
+                if let out = self.renderer.crop(self.head.picture.shown(image), to: self.head.cropRect) {
                     self.set("Live (practice picture)", true)
                     self.onFrame?(out)
                 }
@@ -93,7 +93,7 @@ public final class PracticeCameraSource: NSObject, VideoSource, AVCaptureVideoDa
         lastTime = t
         head.advance(dt)
         // Mirror so it feels like a mirror to the person practising.
-        guard let out = renderer.crop(pb, to: head.cropRect, mirror: true) else { return }
+        guard let out = renderer.crop(head.picture.shown(CIImage(cvPixelBuffer: pb)), to: head.cropRect, mirror: true) else { return }
         set("Live (practice camera)", true)
         onFrame?(out)
     }

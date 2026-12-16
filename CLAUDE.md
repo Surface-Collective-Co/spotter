@@ -11,6 +11,7 @@ for church volunteers.
   (`Ross/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
   (`Director/`), settings (`Settings/`), practice camera + pretend VISCA camera (`Practice/`),
+  color, brightness, focus, saved looks and matching cameras (`Picture/`),
   phone companion web server, page, pairing and relay tunnel (`Companion/`), learn mode: recording, shot
   reading, judging operators' choices, shot styles, reports, adopting and undoing (`Learn/`), Claude connector:
   OAuth sign-in, MCP tools, move safety rule (`Connector/`).

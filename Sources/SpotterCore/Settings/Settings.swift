@@ -308,6 +308,8 @@ public struct CameraConfig: Codable, Identifiable, Hashable, Sendable {
     public var lens: LensCalibration?
     /// When following and nobody has been on the stage for a while, go to this saved shot.
     public var idleShotID: UUID?
+    /// Saved color and brightness, by name.
+    public var looks: [SavedLook] = []
 
     public init(id: UUID = UUID(), name: String, kind: CameraKind = .network, host: String = "",
                 viscaPort: Int = Int(ViscaIP.defaultPort), framing: ViscaFraming = .sonyHeader, streamURL: String = "",
@@ -573,7 +575,7 @@ extension CameraConfig {
     enum CodingKeys: String, CodingKey {
         case id, name, kind, host, viscaPort, framing, streamURL, username, switcherInput
         case maxPanSpeed, maxTiltSpeed, invertPan, invertTilt, shots, moves, stageZone
-        case framingVerticalOffset, framingSizeOffset, lens, idleShotID, make
+        case framingVerticalOffset, framingSizeOffset, lens, idleShotID, make, looks
     }
 
     public init(from decoder: Decoder) throws {
@@ -600,6 +602,7 @@ extension CameraConfig {
         lens = try? c.decodeIfPresent(LensCalibration.self, forKey: .lens)
         idleShotID = try? c.decodeIfPresent(UUID.self, forKey: .idleShotID)
         make = (try? c.decodeIfPresent(CameraMake.self, forKey: .make)) ?? .marshall
+        looks = (try? c.decodeIfPresent([SavedLook].self, forKey: .looks)) ?? []
     }
 }
 

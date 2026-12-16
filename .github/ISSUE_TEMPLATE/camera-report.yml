@@ -1,5 +1,5 @@
 name: Camera report
-description: Tell us how Spotter worked with your camera, good or bad. About five minutes.
+description: Tell us how Spotter worked with your camera, good or bad. About ten minutes.
 title: "Camera report: "
 labels: ["camera report"]
 body:
@@ -34,7 +34,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.17.0
+      placeholder: for example 0.18.0
     validations:
       required: true
   - type: markdown
@@ -80,6 +80,19 @@ body:
       options:
         - label: "19. The room survey finishes (Setup → Room → Start empty-room survey (uses your own Claude key))"
         - label: "20. Runs a whole service without dropping out (A rehearsal counts too)"
+  - type: checkboxes
+    id: picture
+    attributes:
+      label: Picture and focus
+      options:
+        - label: "21. Focus switches between automatic and by hand, and shows which one it's on (Click the camera's name → Control)"
+        - label: "22. Focus now, Nearer and Farther work, and stop when you let go (Same place, with the camera off air)"
+        - label: "23. The Picture page shows the same settings as the camera's own menu (Click the camera's name → Picture)"
+        - label: "24. White balance, red and blue change the picture (Picture → Unlock picture)"
+        - label: "25. Set white now makes something white look white (Fill the picture with white paper first)"
+        - label: "26. Brightness, iris, shutter and gain change the picture the right way (more is brighter) (Try each brightness mode)"
+        - label: "27. A saved look comes back the same (Save this look, change things, then press its name)"
+        - label: "28. Matching makes two cameras look alike (Point both at the same person, then Match another camera)"
   - type: textarea
     id: problems
     attributes:
