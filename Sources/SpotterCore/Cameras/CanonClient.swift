@@ -147,6 +147,9 @@ public actor CanonClient {
         return s
     }
 
+    /// The camera's answer about these items, as it comes.
+    func info(_ items: String) async throws -> String { try await request("info.cgi", [("item", items)]) }
+
     /// The camera's limits, asked for once.
     func limits() async throws -> CanonStatus {
         if let known { return known }

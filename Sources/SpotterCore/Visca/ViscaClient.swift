@@ -49,7 +49,7 @@ public actor ViscaClient {
     /// Sends a VISCA command or inquiry and returns the camera's first reply
     /// (acknowledge, completion, inquiry data or error).
     @discardableResult
-    public func send(_ visca: [UInt8], timeout: TimeInterval = 0.4) async throws -> ViscaReply {
+    public func send(_ visca: [UInt8], timeout: TimeInterval = 0.4, tries: Int = 2) async throws -> ViscaReply {
         await acquire()
         defer { release() }
         try ensureConnection()
@@ -65,7 +65,7 @@ public actor ViscaClient {
         }
         let type: ViscaIP.PayloadType = Visca.isInquiry(visca) ? .inquiry : .command
         var lastError: Error = ViscaClientError.timeout
-        for _ in 0..<2 {  // one retry: UDP can drop a packet
+        for _ in 0..<max(1, tries) {  // one retry as a rule: UDP can drop a packet
             do {
                 let reply = try await exchange(type: type, payload: visca, timeout: timeout)
                 if case .error = reply, let text = reply.errorDescription { throw ViscaClientError.camera(text) }

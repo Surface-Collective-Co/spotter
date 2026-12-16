@@ -92,6 +92,10 @@ public enum Visca {
             guard isInquiry(message) else { return false }
             if message == panTiltPositionInquiry() { return d.count == 8 }
             if message == zoomPositionInquiry() { return d.count == 4 }
+            // Color, brightness and focus: one byte for a mode, four for a number.
+            if message.count == 5, message[2] == 0x04, let code = ViscaPicture.Code(rawValue: message[3]) {
+                return d.count == (code.isMode ? 1 : 4)
+            }
             return true
         case .unknown: return false
         }

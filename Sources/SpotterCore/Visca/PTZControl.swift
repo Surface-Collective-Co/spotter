@@ -71,6 +71,7 @@ public final class ViscaPTZ: PTZControl, @unchecked Sendable {
     public var invertTilt: Bool
     public let make: CameraMake
 
+    let pictureMemory = ViscaPictureMemory()
     private let lock = NSLock()
     private var wantedDrive: [UInt8] = Visca.panTiltStop()
     private var wantedZoom: [UInt8] = Visca.zoomStop()
