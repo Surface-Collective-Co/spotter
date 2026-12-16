@@ -25,17 +25,18 @@ one-tap control of the switcher.
 - **Phone and Claude:** control it from a paired phone, or connect Claude to it.
 - **Practice camera:** use this Mac's webcam with a pretend pan/tilt/zoom to try it at home.
 
-Works with PTZ cameras that send RTSP video, and a Ross Carbonite switcher:
+## Works with
 
-| Cameras | How Spotter controls them | Tried on real cameras |
-| --- | --- | --- |
-| Marshall (built on the CV630-IP) | VISCA over IP | Yes |
-| AViPAS AV-1000 and AV-2000 models | VISCA over IP | Not yet: built from AViPAS' manuals |
-| Canon CR-N and CR-X models | Canon's XC protocol | Not yet: built from Canon's protocol document |
-| Others that take VISCA over IP | VISCA over IP | Should work; please tell us |
+| Gear | Tested on the real thing? |
+| --- | --- |
+| Marshall CV630-IP cameras | **Yes** |
+| Marshall CV605 and CV625 cameras | Not yet |
+| AViPAS AV-1000 and AV-2000 cameras | Not yet |
+| Canon CR-N and CR-X cameras | Not yet |
+| Other cameras with VISCA over IP and RTSP video | Not yet, but should work |
 
-If you try one of the "not yet" cameras, an issue saying how it went is a real help. Other gear is a
-welcome contribution.
+It also runs a Ross Carbonite switcher. Every model, what to expect, and how to tell us it worked:
+[docs/compatibility.md](docs/compatibility.md).
 
 ## Get it
 
