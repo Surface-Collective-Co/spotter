@@ -548,16 +548,34 @@ struct JobRow: View {
     @Environment(AppModel.self) private var model
     let mode: ServiceMode
     let camera: CameraConfig
+    /// One thing under another, named after the moment instead of the camera (for a camera's own page).
+    var stacked = false
 
     var body: some View {
         let job = model.job(mode: mode, camera: camera)
+        if stacked {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(mode.title, systemImage: mode.symbol).font(.callout.weight(.semibold))
+                    .foregroundStyle(model.mode == mode ? Palette.accent : .white)
+                kindPicker(job)
+                details(job)
+            }
+        } else {
+            row(job)
+        }
+    }
+
+    private func kindPicker(_ job: CameraJob) -> some View {
+        Picker("", selection: Binding(get: { job.kind }, set: { set(kind: $0, from: job) })) {
+            ForEach(CameraJob.Kind.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+    }
+
+    private func row(_ job: CameraJob) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text(camera.name).lineLimit(2).frame(minWidth: 100, idealWidth: 170, maxWidth: 170, alignment: .leading).padding(.top, 4)
-            Picker("", selection: Binding(get: { job.kind }, set: { set(kind: $0, from: job) })) {
-                ForEach(CameraJob.Kind.allCases) { Text($0.title).tag($0) }
-            }
-            .labelsHidden()
-            .frame(minWidth: 150, idealWidth: 230, maxWidth: 230)
+            kindPicker(job).frame(minWidth: 150, idealWidth: 230, maxWidth: 230)
             details(job)
             Spacer(minLength: 0)
         }

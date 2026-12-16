@@ -117,8 +117,11 @@ public struct MatchArea: Equatable, Sendable {
             return boxes.map { $0.intersection(whole) }.first { $0.width > 0.02 && $0.height > 0.04 }
         }
         if let a = best(this, thisTarget), let b = best(other, otherTarget) { return MatchArea(this: a, other: b, onPeople: true) }
-        return MatchArea(this: middle, other: middle, onPeople: false)
+        return middles
     }
+
+    /// The middle of both pictures.
+    public static let middles = MatchArea(this: middle, other: middle, onPeople: false)
 }
 
 /// Measures pictures, and draws the helpers over them (too bright, in focus).

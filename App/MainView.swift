@@ -15,7 +15,7 @@ struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(Updates.self) private var updates
     @Environment(\.openWindow) private var openWindow
-    /// The camera shown big, or empty for "all cameras the same size".
+    /// The camera whose page is open, or empty for all cameras.
     @SceneStorage("bigCamera") private var bigCameraRaw = ""
     @State private var confirmInstall = false
 
@@ -26,7 +26,8 @@ struct MainView: View {
         }, set: { bigCameraRaw = $0?.uuidString ?? "" })
     }
 
-    /// For checking the layout: SPOTTER_TEST_BIG=2 opens with the second camera big.
+    /// For checking the layout: SPOTTER_TEST_BIG=2 opens the second camera's page (SPOTTER_TEST_TAB=picture
+    /// or following opens that part of it).
     private func applyTestBigCamera() {
         guard let n = ProcessInfo.processInfo.environment["SPOTTER_TEST_BIG"].flatMap(Int.init),
               model.settings.cameras.indices.contains(n - 1) else { return }
@@ -37,7 +38,7 @@ struct MainView: View {
         GeometryReader { geo in
             let compact = geo.size.height < 800 || geo.size.width < 1100
             VStack(spacing: 0) {
-                header(compact: compact)
+                header(compact: compact, narrow: geo.size.width < 1000)
                 ModeBar(compact: compact)
                     .padding(.horizontal, 20)
                     .padding(.bottom, compact ? 10 : 14)
@@ -73,10 +74,11 @@ struct MainView: View {
         }
     }
 
-    private func header(compact: Bool) -> some View {
+    private func header(compact: Bool, narrow: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text("Spotter")
                 .font(.system(size: compact ? 18 : 22, weight: .bold, design: .rounded))
+                .fixedSize()
                 .padding(.leading, 66) // room for the window's close/minimise buttons
             Text(model.mode.explanation)
                 .font(.callout)
@@ -115,16 +117,19 @@ struct MainView: View {
                     }
             }
             if model.settings.cameras.count > 1 { viewPicker }
-            Button { openWindow(id: "service") } label: { Label("Service", systemImage: "checklist") }
-            Button { openWindow(id: "learn") } label: {
-                Label(model.isLearningService ? "Learning" : "Learn", systemImage: model.isLearningService ? "eye.fill" : "eye")
+            Group {
+                Button { openWindow(id: "service") } label: { Label("Service", systemImage: "checklist") }
+                Button { openWindow(id: "learn") } label: {
+                    Label(model.isLearningService ? "Learning" : "Learn", systemImage: model.isLearningService ? "eye.fill" : "eye")
+                }
+                .tint(model.isLearningService ? Palette.accent : nil)
+                Button {
+                    openWindow(id: "setup")
+                } label: {
+                    Label("Setup", systemImage: "gearshape")
+                }
             }
-            .tint(model.isLearningService ? Palette.accent : nil)
-            Button {
-                openWindow(id: "setup")
-            } label: {
-                Label("Setup", systemImage: "gearshape")
-            }
+            .modifier(IconsWhenNarrow(narrow: narrow))
             .controlSize(compact ? .regular : .large)
         }
         .padding(.horizontal, 20)
@@ -132,7 +137,7 @@ struct MainView: View {
         .padding(.bottom, compact ? 8 : 12)
     }
 
-    /// "Tabs" along the top: all cameras, or one camera big.
+    /// "Tabs" along the top: all cameras, or one camera's page.
     private var viewPicker: some View {
         Picker("Show", selection: bigCamera) {
             Text("All cameras").tag(UUID?.none)
@@ -141,7 +146,15 @@ struct MainView: View {
         .labelsHidden()
         .pickerStyle(.segmented)
         .fixedSize()
-        .help("Show every camera the same size, or one camera big (Esc goes back to all)")
+        .help("Show every camera the same size, or one camera's page with all its controls (Esc goes back to all)")
+    }
+}
+
+/// Leaves the words off buttons when the window is too narrow for them.
+private struct IconsWhenNarrow: ViewModifier {
+    let narrow: Bool
+    func body(content: Content) -> some View {
+        if narrow { content.labelStyle(.iconOnly) } else { content.labelStyle(.titleAndIcon) }
     }
 }
 
@@ -180,7 +193,7 @@ struct ModeBar: View {
     }
 }
 
-/// The middle of the window: every camera sized to fit, or one camera big with the rest down the side.
+/// The middle of the window: every camera sized to fit, or one camera's own page.
 struct CameraArea: View {
     @Environment(AppModel.self) private var model
     @Binding var bigCamera: UUID?
@@ -191,7 +204,8 @@ struct CameraArea: View {
             ContentUnavailableView("No cameras yet", systemImage: "video.slash",
                                    description: Text("Open Setup to add your cameras or the practice camera."))
         } else if let id = bigCamera, let big = cams.first(where: { $0.id == id }) {
-            BigLayout(big: big, others: cams.filter { $0.id != id }, bigCamera: $bigCamera)
+            CameraPage(camera: big, others: cams.filter { $0.id != id }, bigCamera: $bigCamera)
+                .id(id)
         } else {
             FitGrid(cameras: cams, bigCamera: $bigCamera)
         }
@@ -215,7 +229,7 @@ struct FitGrid: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(spacing: spacing) {
                         ForEach(row) { c in
-                            CameraTile(camera: c, isBig: false) { bigCamera = c.id }
+                            CameraTile(camera: c) { bigCamera = c.id }
                                 .frame(width: plan.tileWidth)
                         }
                     }
@@ -228,42 +242,6 @@ struct FitGrid: View {
                     grid.frame(width: geo.size.width)
                 }
                 .scrollIndicators(.visible)
-            }
-        }
-    }
-}
-
-/// One camera big, the others as small pictures down the right. Click a small one to make it big.
-struct BigLayout: View {
-    let big: CameraConfig
-    let others: [CameraConfig]
-    @Binding var bigCamera: UUID?
-
-    var body: some View {
-        GeometryReader { geo in
-            let side = others.isEmpty ? 0 : min(300, max(200, geo.size.width * 0.22))
-            let room = geo.size.width - (others.isEmpty ? 0 : side + 14)
-            let byHeight = (geo.size.height - CameraTile.chrome) * 16 / 9 + 24
-            let bigWidth = max(280, min(room, byHeight))
-            HStack(alignment: .top, spacing: 14) {
-                Spacer(minLength: 0)
-                ScrollView(.vertical) {
-                    CameraTile(camera: big, isBig: true) { bigCamera = nil }
-                        .frame(width: bigWidth)
-                }
-                .scrollDisabled(byHeight >= bigWidth)
-                .frame(width: bigWidth)
-                Spacer(minLength: 0)
-                if !others.isEmpty {
-                    ScrollView(.vertical) {
-                        VStack(spacing: 10) {
-                            ForEach(others) { c in
-                                MiniTile(camera: c) { bigCamera = c.id }
-                            }
-                        }
-                    }
-                    .frame(width: side)
-                }
             }
         }
     }

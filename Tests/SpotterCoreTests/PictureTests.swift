@@ -305,6 +305,33 @@ final class PictureTests: XCTestCase {
         XCTAssertEqual(this.current, before)
     }
 
+    func testPressingStopStillPutsARealCameraBack() async throws {
+        let (cam, ptz) = try visca()
+        defer { cam.stop() }
+        let before = cam.head.picture.current
+        let n = Locked(0)
+        let task = Task {
+            await PictureMatcher(camera: ptz, settle: 0.05, look: {
+                let d = Double(n.next())
+                return (PictureReading(brightness: 0.2 + d / 100, red: 0.5, blue: -0.5, strength: 0.3),
+                        PictureReading(brightness: 0.5, red: 0, blue: 0, strength: 0.3))
+            }).run()
+        }
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertNotEqual(cam.head.picture.current, before)
+        task.cancel()
+        let r = await task.value
+        XCTAssertEqual(r.outcome, .stopped("Stopped.", putBack: true))
+        XCTAssertEqual(cam.head.picture.current, before)
+    }
+
+    private final class Locked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n: Int
+        init(_ n: Int) { self.n = n }
+        func next() -> Int { lock.withLock { n += 1; return n } }
+    }
+
     // MARK: Shot pictures
 
     func testShotPicturesAreKeptAndCleared() throws {
@@ -315,7 +342,7 @@ final class PictureTests: XCTestCase {
         let a = UUID(), b = UUID()
         XCTAssertTrue(store.save(frame, for: a) && store.save(frame, for: b))
         XCTAssertNotNil(store.data(a))
-        store.keepOnly([b])
+        store.remove(a)
         XCTAssertFalse(store.has(a))
         XCTAssertTrue(store.has(b))
     }

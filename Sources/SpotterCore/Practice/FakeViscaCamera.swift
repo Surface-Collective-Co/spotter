@@ -127,7 +127,7 @@ public final class FakeViscaCamera: @unchecked Sendable {
             return true
         }
         if body == [0x01, 0x04, 0x18, 0x01] {
-            guard !head.picture.isAutoFocus else { return false }
+            guard make != .avipas, !head.picture.isAutoFocus else { return false }
             head.picture.setFocus(.once)
             return true
         }
@@ -142,7 +142,7 @@ public final class FakeViscaCamera: @unchecked Sendable {
                 head.picture.set(.exposure(e))
             case 0x33: head.picture.set(.backlight(v == 2))
             case 0x3E: return v == 2 || v == 3
-            case 0x38: head.picture.setFocus(v == 2 ? .auto : .manual)
+            case 0x38: head.picture.setFocus(v == 2 ? .auto : v == 4 ? .once : .manual)
             case 0x08:
                 guard !head.picture.isAutoFocus else { return false }
                 switch v & 0xF0 {

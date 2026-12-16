@@ -86,24 +86,29 @@ public struct PictureMatcher: Sendable {
         return result
     }
 
-    private func putBack(_ s: PictureSettings) async throws {
-        // Its numbers may only be listened to in "by hand", so set those before the old mode.
-        var byHand = s
-        byHand.whiteBalance = try await camera.readPicture().settings.whiteBalance
-        _ = try await camera.use(byHand)
-        _ = try await camera.use(s)
+    /// In a task of its own: after someone presses Stop, this one is cancelled and can't send.
+    private func putBack(_ was: PictureSettings) async throws {
+        let camera = camera
+        try await Task { try await camera.putBack(was) }.value
     }
 
     private func difference(waiting: Bool) async throws -> PictureDifference {
-        if waiting { try await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000)) }
-        if Task.isCancelled { throw Interrupted(stop: .putBack("Stopped.")) }
-        if let stop = await shouldStop() { throw Interrupted(stop: stop) }
-        guard let l = await look() else { throw Interrupted(stop: .putBack("One of the cameras has no picture right now.")) }
+        if waiting { try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000)) }
+        try await checkStop()
+        guard let l = await look() else {
+            try await checkStop()
+            throw Interrupted(stop: .putBack("One of the pictures is missing or too dark to compare."))
+        }
         return PictureDifference(l.this, from: l.other)
     }
 
-    private func set(_ change: PictureChange) async throws {
+    private func checkStop() async throws {
         if let stop = await shouldStop() { throw Interrupted(stop: stop) }
+        if Task.isCancelled { throw Interrupted(stop: .putBack("Stopped.")) }
+    }
+
+    private func set(_ change: PictureChange) async throws {
+        try await checkStop()
         try await camera.change(change)
     }
 
@@ -119,7 +124,7 @@ public struct PictureMatcher: Sendable {
         var at = scale.index(of: value)
         var d = try await difference(waiting: rounds < 6)
         for _ in 0..<rounds {
-            guard abs(d.brightness) >= PictureDifference.brightnessNoticed * 0.8 else { return }
+            guard abs(d.brightness) >= PictureDifference.brightnessNoticed * 0.3 else { return }
             let jump = max(1, min(3, Int((abs(d.brightness) / 0.35).rounded())))
                 * (scale.values.count > 60 ? scale.values.count / 30 : 1)
             let next = max(0, min(scale.values.count - 1, at + (d.brightness > 0 ? -jump : jump)))

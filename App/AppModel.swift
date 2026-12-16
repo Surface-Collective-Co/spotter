@@ -64,6 +64,12 @@ final class OnAirState: @unchecked Sendable {
     func isPretending(_ id: UUID) -> Bool { lock.withLock { pretend.contains(id) } }
 }
 
+/// How someone is pushing a camera right now.
+struct DriveWish: Equatable {
+    var pan: Double, tilt: Double, zoom: Double
+    var isStill: Bool { pan == 0 && tilt == 0 && zoom == 0 }
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -165,6 +171,24 @@ final class AppModel {
         p.quality = 0.7
         return p
     }()
+
+    // Color, brightness, focus and matching (AppModel+Picture.swift).
+    var pictures: [UUID: PictureDesk] = [:]
+    /// Cameras that aren't focusing by themselves.
+    var focusByHand: Set<UUID> = []
+    /// Goes up when a saved shot gets a new picture, so its button redraws.
+    var shotPictureCount = 0
+    @ObservationIgnored lazy var shotPictures = ShotPictures(settingsURL: store.url)
+    @ObservationIgnored var shotRest: [UUID: PTZPosition] = [:]
+    @ObservationIgnored var pictureQueue: [UUID: [PictureChange]] = [:]
+    @ObservationIgnored var pictureSending: Set<UUID> = []
+    @ObservationIgnored var focusChain: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored var matchTasks: [UUID: Task<PictureMatcher.Result, Never>] = [:]
+    /// While every other camera is matched to one: which one, and which is being changed.
+    @ObservationIgnored var matchingOthers: (to: UUID, now: UUID)?
+    @ObservationIgnored let pictureMeter = PictureMeter()
+    @ObservationIgnored private var driveWishes: [UUID: DriveWish] = [:]
+    @ObservationIgnored private var drivesBeingSent: Set<UUID> = []
 
     @ObservationIgnored let store = SettingsStore()
     @ObservationIgnored var operators: [UUID: CameraOperator] = [:]
@@ -275,6 +299,8 @@ final class AppModel {
         applyPendingLyricsKey()
         watchForLyrics()
         updateAutoDirector(snapshots: s)
+        if programTicks % 24 == 0 { pictureShots() }
+        if programTicks % 240 == 60 { checkFocus() }
     }
 
     private func updateAutoDirector(snapshots s: [UUID: OperatorSnapshot]) {
@@ -408,6 +434,7 @@ final class AppModel {
             || c.streamURL != old.streamURL || c.username != old.username || c.switcherInput != old.switcherInput
         settings.cameras[i] = c
         save()
+        noteShotChanges(from: old, to: c)
         if restart || connectionChanged { restartOperator(c) } else { operators[c.id]?.updateConfig(c) }
     }
 
@@ -423,6 +450,10 @@ final class AppModel {
 
     func removeCamera(_ id: UUID) {
         operators.removeValue(forKey: id)?.stop()
+        matchTasks[id]?.cancel()
+        for shot in camera(id)?.shots ?? [] { shotPictures.remove(shot.id) }
+        pictures[id] = nil
+        focusByHand.remove(id)
         settings.cameras.removeAll { $0.id == id }
         settings.factoryPasswordCameras.remove(id.uuidString)
         PasswordStore.setPassword(nil, for: id.uuidString)
@@ -451,13 +482,36 @@ final class AppModel {
 
     /// Manual nudges from the setup screen. Pauses Spotter on that camera so they don't fight.
     func nudge(_ id: UUID, pan: Double, tilt: Double, zoom: Double) {
-        guard !rehearsal || camera(id)?.kind == .practice, let op = operators[id] else { return }
+        let letGo = pan == 0 && tilt == 0 && zoom == 0 && driveWishes[id] != nil
+        guard letGo || !rehearsal || camera(id)?.kind == .practice, let op = operators[id] else { return }
         if playingMoves.removeValue(forKey: id) != nil { applyMode() }
+        let wasStill = op.snapshot().paused
         op.setPaused(true)
         op.noteDirectedMove()
+        driveWishes[id] = DriveWish(pan: pan, tilt: tilt, zoom: zoom)
+        sendDrive(id)
+        // Pausing a moving camera makes its next steering step send a stop, which would also
+        // end this nudge, so say it again once that has gone out.
+        if !wasStill {
+            Task {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                if driveWishes[id] != nil { sendDrive(id) }
+            }
+        }
+    }
+
+    /// Sends the newest wish, one at a time, so a "let go" can never be overtaken by an older push.
+    private func sendDrive(_ id: UUID) {
+        guard drivesBeingSent.insert(id).inserted else { return }
         Task {
-            await op.ptz.drive(pan: pan, tilt: tilt)
-            await op.ptz.zoom(speed: zoom)
+            var sent: DriveWish?
+            while let wish = driveWishes[id], wish != sent, let op = operators[id] {
+                await op.ptz.drive(pan: wish.pan, tilt: wish.tilt)
+                await op.ptz.zoom(speed: wish.zoom)
+                sent = wish
+            }
+            drivesBeingSent.remove(id)
+            if driveWishes[id]?.isStill == true { driveWishes[id] = nil }
         }
     }
 
@@ -763,6 +817,11 @@ final class AppModel {
         switch c.kind {
         case .practice:
             let head = VirtualPTZ(wideFactor: 1.6, maxZoomFactor: 3, maxPanRate: 0.4)
+            // A second one starts out too warm and dark, so matching can be tried with no gear.
+            if settings.cameras.first(where: { $0.kind == .practice })?.id != c.id {
+                head.picture.set(.whiteBalance(.outdoor))
+                head.picture.set(.value(.brightness, 2))
+            }
             return CameraOperator(config: c, ptz: head, video: PracticeCameraSource(head: head))
         case .network:
             guard !c.host.isEmpty else { return nil }

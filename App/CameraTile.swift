@@ -35,9 +35,8 @@ struct VideoLayerView: NSViewRepresentable {
 struct CameraTile: View {
     @Environment(AppModel.self) private var model
     let camera: CameraConfig
-    var isBig = false
-    /// Make this camera big, or (when it is already big) go back to all cameras.
-    var toggleBig: () -> Void = {}
+    /// Open this camera's own page.
+    var open: () -> Void = {}
     @State private var showNudge = false
     @State private var showGuides = false
 
@@ -53,11 +52,11 @@ struct CameraTile: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(camera.name).font(.headline)
-                if onAir { badge("ON AIR", Palette.onAir) }
-                else if next { badge("NEXT", Palette.preview) }
-                else if suggested { badge("SUGGESTED", Palette.accent, textColor: .black) }
+                if onAir { CameraBadge("ON AIR", Palette.onAir) }
+                else if next { CameraBadge("NEXT", Palette.preview) }
+                else if suggested { CameraBadge("SUGGESTED", Palette.accent, textColor: .black) }
                 Spacer(minLength: 4)
-                Text(jobLabel(job)).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(camera.label(for: job)).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                 Button {
                     showGuides.toggle()
                 } label: {
@@ -66,11 +65,15 @@ struct CameraTile: View {
                 .buttonStyle(.borderless)
                 .foregroundStyle(showGuides ? Palette.accent : Palette.muted)
                 .help("Show or hide framing guides")
-                Button(action: toggleBig) {
-                    Image(systemName: isBig ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                if model.focusByHand.contains(camera.id) {
+                    Button(action: open) { Label("Manual focus", systemImage: "scope").font(.caption) }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(Palette.accent)
+                        .help("This camera isn't focusing by itself, so the picture can go soft when people move. Click to change it.")
                 }
-                .buttonStyle(.borderless)
-                .help(isBig ? "Show all cameras (Esc)" : "Make this camera big")
+                Button(action: open) { Image(systemName: "slider.horizontal.3") }
+                    .buttonStyle(.borderless)
+                    .help("Open \(camera.name): moving, focus, color, brightness, saved shots and more")
             }
             .frame(height: 22)
             picture(snap)
@@ -78,7 +81,7 @@ struct CameraTile: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(snap?.onAir == true ? Palette.onAir : Color.white.opacity(0.08), lineWidth: snap?.onAir == true ? 4 : 1))
-            statusLine(snap)
+            CameraStatusLine(snap: snap)
                 .frame(height: 34, alignment: .top)
             controls(snap, job: job)
                 .frame(height: 24)
@@ -101,43 +104,7 @@ struct CameraTile: View {
                     model.follow(camera.id, trackID: id)
                 }
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "video.slash").font(.largeTitle).foregroundStyle(Palette.muted)
-                    Text(noPictureText(snap)).multilineTextAlignment(.center).font(.callout).foregroundStyle(Palette.muted)
-                        .padding(.horizontal)
-                    if camera.kind == .network && !camera.host.isEmpty && !camera.streamURL.isEmpty {
-                        Button("Reconnect video") { model.reconnectVideo(camera.id) }
-                            .controlSize(.small)
-                    }
-                }
-            }
-        }
-    }
-
-    private func noPictureText(_ snap: OperatorSnapshot?) -> String {
-        if camera.kind == .network && camera.host.isEmpty { return "Add this camera's address in Setup." }
-        if camera.kind == .network && camera.streamURL.isEmpty {
-            return model.findResults[camera.id] ?? "Looking for this camera's video…"
-        }
-        return snap?.videoStatus ?? "Starting…"
-    }
-
-    private func statusLine(_ snap: OperatorSnapshot?) -> some View {
-        let st = snap?.status ?? OperatorStatus("Starting", .idle)
-        let color: Color = switch st.tone {
-        case .working: Palette.preview
-        case .waiting: Palette.accent
-        case .idle: Palette.muted
-        case .problem: Palette.onAir
-        }
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 8, height: 8)
-                Text(st.text).font(.callout).lineLimit(1)
-            }
-            if let p = snap?.controlProblem {
-                Text("Camera control: \(p)").font(.caption).foregroundStyle(Palette.onAir).lineLimit(1)
-                    .help(p)
+                NoPicture(camera: camera)
             }
         }
     }
@@ -195,25 +162,7 @@ struct CameraTile: View {
                         if case .follow = job {
                             Divider()
                             Text("Follow framing").font(.subheadline.weight(.semibold))
-                            HStack {
-                                Text("Headroom").frame(width: 72, alignment: .leading).foregroundStyle(Palette.muted)
-                                Button("Less") { adjustFraming(vertical: -0.02) }
-                                Button("More") { adjustFraming(vertical: 0.02) }
-                            }
-                            HStack {
-                                Text("Shot size").frame(width: 72, alignment: .leading).foregroundStyle(Palette.muted)
-                                Button("Wider") { adjustFraming(size: -0.05) }
-                                Button("Tighter") { adjustFraming(size: 0.05) }
-                            }
-                            if camera.framingVerticalOffset != 0 || camera.framingSizeOffset != 0 {
-                                Button("Reset framing") {
-                                    var c = camera
-                                    c.framingVerticalOffset = 0
-                                    c.framingSizeOffset = 0
-                                    model.updateCamera(c, restart: false)
-                                }
-                                .font(.caption)
-                            }
+                            FollowFramingButtons(camera: camera)
                         }
                     }
                     .padding()
@@ -233,25 +182,116 @@ struct CameraTile: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func badge(_ text: String, _ color: Color, textColor: Color = .white) -> some View {
-        Text(text).font(.caption.weight(.heavy)).padding(.horizontal, 7).padding(.vertical, 2)
-            .background(color, in: Capsule()).foregroundStyle(textColor)
+}
+
+/// Why a camera has no picture, and a way to try again.
+struct NoPicture: View {
+    @Environment(AppModel.self) private var model
+    let camera: CameraConfig
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "video.slash").font(.largeTitle).foregroundStyle(Palette.muted)
+            Text(why).multilineTextAlignment(.center).font(.callout).foregroundStyle(Palette.muted)
+                .padding(.horizontal)
+            if camera.kind == .network && !camera.host.isEmpty && !camera.streamURL.isEmpty {
+                Button("Reconnect video") { model.reconnectVideo(camera.id) }
+                    .controlSize(.small)
+            }
+        }
     }
 
-    private func adjustFraming(vertical: Double = 0, size: Double = 0) {
+    private var why: String {
+        if camera.kind == .network && camera.host.isEmpty { return "Add this camera's address in Setup." }
+        if camera.kind == .network && camera.streamURL.isEmpty {
+            return model.findResults[camera.id] ?? "Looking for this camera's video…"
+        }
+        return model.snapshots[camera.id]?.videoStatus ?? "Starting…"
+    }
+}
+
+/// ON AIR, NEXT or SUGGESTED next to a camera's name.
+struct CameraBadge: View {
+    let text: String, color: Color
+    var textColor: Color = .white
+
+    init(_ text: String, _ color: Color, textColor: Color = .white) { self.text = text; self.color = color; self.textColor = textColor }
+
+    var body: some View {
+        Text(text).font(.caption.weight(.heavy)).padding(.horizontal, 7).padding(.vertical, 2)
+            .background(color, in: Capsule()).foregroundStyle(textColor).fixedSize()
+    }
+}
+
+extension CameraConfig {
+    /// A job in a few words, with this camera's shot and move names.
+    func label(for job: CameraJob) -> String {
+        switch job {
+        case .follow(let s): return "Follow: \(s.label)"
+        case .holdShot(let id): return id.flatMap { id in shots.first { $0.id == id }?.name }.map { "Hold: \($0)" } ?? "Hold still"
+        case .rotate(let ids, _): return "Rotate: \(ids.count) shots"
+        case .move(let id, _): return id.flatMap { id in moves.first { $0.id == id }?.name }.map { "Move: \($0)" } ?? "Hold still"
+        case .stayPut: return "Stay still"
+        }
+    }
+}
+
+/// Fine-tunes how this camera frames whoever it follows.
+struct FollowFramingButtons: View {
+    @Environment(AppModel.self) private var model
+    let camera: CameraConfig
+
+    var body: some View {
+        HStack {
+            Text("Headroom").frame(width: 72, alignment: .leading).foregroundStyle(Palette.muted)
+            Button("Less") { adjust(vertical: -0.02) }
+            Button("More") { adjust(vertical: 0.02) }
+        }
+        HStack {
+            Text("Shot size").frame(width: 72, alignment: .leading).foregroundStyle(Palette.muted)
+            Button("Wider") { adjust(size: -0.05) }
+            Button("Tighter") { adjust(size: 0.05) }
+        }
+        if camera.framingVerticalOffset != 0 || camera.framingSizeOffset != 0 {
+            Button("Reset framing") {
+                var c = camera
+                c.framingVerticalOffset = 0
+                c.framingSizeOffset = 0
+                model.updateCamera(c, restart: false)
+            }
+            .font(.caption)
+        }
+    }
+
+    private func adjust(vertical: Double = 0, size: Double = 0) {
         var c = camera
         c.framingVerticalOffset = max(-0.15, min(0.15, c.framingVerticalOffset + vertical))
         c.framingSizeOffset = max(-0.2, min(0.2, c.framingSizeOffset + size))
         model.updateCamera(c, restart: false)
     }
+}
 
-    private func jobLabel(_ job: CameraJob) -> String {
-        switch job {
-        case .follow(let s): return "Follow: \(s.label)"
-        case .holdShot(let id): return id.flatMap { id in camera.shots.first { $0.id == id }?.name }.map { "Hold: \($0)" } ?? "Hold still"
-        case .rotate(let ids, _): return "Rotate: \(ids.count) shots"
-        case .move(let id, _): return id.flatMap { id in camera.moves.first { $0.id == id }?.name }.map { "Move: \($0)" } ?? "Hold still"
-        case .stayPut: return "Stay still"
+/// What a camera is doing right now, with a colored dot.
+struct CameraStatusLine: View {
+    let snap: OperatorSnapshot?
+
+    var body: some View {
+        let st = snap?.status ?? OperatorStatus("Starting", .idle)
+        let color: Color = switch st.tone {
+        case .working: Palette.preview
+        case .waiting: Palette.accent
+        case .idle: Palette.muted
+        case .problem: Palette.onAir
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                Text(st.text).font(.callout).lineLimit(1)
+            }
+            if let p = snap?.controlProblem {
+                Text("Camera control: \(p)").font(.caption).foregroundStyle(Palette.onAir).lineLimit(1)
+                    .help(p)
+            }
         }
     }
 }
@@ -299,17 +339,17 @@ struct PeopleOverlay: View {
     }
 }
 
-/// A small camera picture for the side of the big view. Click it to make that camera big.
+/// A small camera picture along the bottom of a camera's page. Click it to open that camera.
 struct MiniTile: View {
     @Environment(AppModel.self) private var model
     let camera: CameraConfig
-    let makeBig: () -> Void
+    let open: () -> Void
 
     var body: some View {
         let snap = model.snapshots[camera.id]
         let onAir = snap?.onAir == true
         let next = !onAir && camera.switcherInput.map { model.isOnPreview(RossTalk.input($0)) } == true
-        Button(action: makeBig) {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack {
                     Color.black
@@ -336,7 +376,7 @@ struct MiniTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
-        .help("Make \(camera.name) big")
+        .help("Open \(camera.name)")
     }
 
     private func tag(_ text: String, _ color: Color) -> some View {

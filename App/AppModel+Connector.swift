@@ -10,6 +10,7 @@ extension AppModel {
     func runTool(_ name: String, _ a: [String: Any]) async -> ToolResult {
         if name == "get_spotter" { return .json(overview()) }
         if let r = await runServiceTool(name, a) { return r }
+        if let r = await runPictureToolForAll(name, a) { return r }
         guard let cam = findCameraForClaude(a["camera"]) else {
             return .error("There's no camera called “\(String(describing: a["camera"] ?? ""))”. Cameras: "
                           + settings.cameras.enumerated().map { "\($0.offset + 1). \($0.element.name)" }.joined(separator: ", "))
@@ -58,6 +59,8 @@ extension AppModel {
             playMove(cam.id, move: move)
             return .text("Playing “\(move.name)” on \(cam.name) (\(Int(move.seconds)) seconds). Look through the camera to see it; stop_camera stops it.")
         case "set_camera_job": return setJobForClaude(cam, a)
+        case "get_camera_picture", "change_camera_picture", "focus_camera", "camera_looks", "match_cameras":
+            return await runPictureTool(name, cam, ToolArgs(a))
         case "change_camera", "remove_camera", "follow_person", "check_camera":
             return await runCameraSetupTool(name, cam, a) ?? .error("Unknown tool")
         case "let_spotter_drive":
@@ -296,6 +299,8 @@ extension AppModel {
                 return (m.rawValue, ["headroom": f.headroom.rawValue, "placement": placementName(f.placement)])
             })
             out["settings"] = cameraSettings(c)
+            out["looks"] = c.looks.map(\.name)
+            out["focus"] = focusByHand.contains(c.id) ? "by hand (it can go soft when people move)" : "automatic"
             if isOnFactoryPassword(c.id) {
                 out["on_factory_password"] = "Connected with the factory password, still unchanged. Anyone on the network can reach it until the church changes it."
             }

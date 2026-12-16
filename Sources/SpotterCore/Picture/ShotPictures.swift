@@ -34,12 +34,4 @@ public final class ShotPictures: @unchecked Sendable {
     }
 
     public func remove(_ shot: UUID) { try? FileManager.default.removeItem(at: url(shot)) }
-
-    /// Forgets pictures of shots that are gone.
-    public func keepOnly(_ shots: Set<UUID>) {
-        for f in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
-            guard let id = UUID(uuidString: f.deletingPathExtension().lastPathComponent), !shots.contains(id) else { continue }
-            try? FileManager.default.removeItem(at: f)
-        }
-    }
 }

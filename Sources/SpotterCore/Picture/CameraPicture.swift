@@ -295,6 +295,15 @@ public extension PictureControlling {
         let end = try await readPicture()
         return wanted.missed(in: end.settings, options: end.options)
     }
+
+    /// Puts the camera back exactly how it was, down to the numbers its old mode wasn't using.
+    func putBack(_ was: PictureSettings) async throws {
+        // Those numbers may only be listened to "by hand", so they go before the old mode.
+        var numbers = was
+        numbers.whiteBalance = try await readPicture().settings.whiteBalance
+        _ = try await use(numbers)
+        _ = try await use(was)
+    }
 }
 
 /// A camera's color and brightness, saved by name ("Sunday morning").

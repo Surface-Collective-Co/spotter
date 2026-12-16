@@ -119,6 +119,8 @@ extension ViscaPTZ: PictureControlling {
             pictureMemory.answered(c)
             return d
         } catch {
+            // Someone closed the page mid-question: that says nothing about the camera.
+            if Task.isCancelled { throw CancellationError() }
             if throwing, (error as? ViscaClientError) == .timeout { throw error }
             pictureMemory.missed(c)
             return nil
@@ -198,6 +200,9 @@ extension ViscaPTZ: PictureControlling {
         switch action {
         case .auto: try await tell(ViscaPicture.set(mode: .focusMode, 0x02))
         case .manual: try await tell(ViscaPicture.set(mode: .focusMode, 0x03))
+        case .once where make == .avipas:
+            // These have it as a focus mode of its own.
+            try await tell(ViscaPicture.set(mode: .focusMode, 0x04))
         case .once:
             // Only works in manual focus, which is also what makes it stay put afterwards.
             try await tell(ViscaPicture.set(mode: .focusMode, 0x03))
