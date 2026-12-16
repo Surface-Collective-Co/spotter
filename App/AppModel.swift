@@ -253,9 +253,7 @@ final class AppModel {
         restartCompanion()
         restartProgramFeed()
         startLearning()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 12, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }
+        refreshTimer = Timer.steady(every: 1.0 / 12) { [weak self] in self?.refresh() }
         for c in settings.cameras where c.kind == .network && !c.host.isEmpty && c.streamURL.isEmpty {
             findStream(for: c.id)
         }
