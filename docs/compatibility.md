@@ -1,17 +1,14 @@
 # What Spotter works with
 
-Last updated for version 0.16.0.
-
-- **Tested:** used on the real thing.
-- **Not tested yet:** built from the maker's own documents and checked against a pretend camera, but
-  nobody has told us how it goes on a real one. Expect some tuning.
-- **Should work:** no document for this exact model, but it's expected to behave like its family.
+Last updated for version 0.16.0. Each camera has a set of checks, and a box is only ticked once someone has
+tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
+it takes about five minutes, and one check is still useful.
 
 ## PTZ cameras
 
 | Make | Models | Status | Control | Notes |
 | --- | --- | --- | --- | --- |
-| Marshall | CV630-IP | **Tested** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
+| Marshall | CV630-IP | **In use, 5 of 20 checks confirmed** | VISCA over IP | Spotter was built and tuned on these; speeds measured on three real cameras. |
 | Marshall | CV605, CV625 | Not tested yet | VISCA over IP | |
 | AViPAS | AV-2010, AV-2020, AV-2030 | Not tested yet | VISCA over IP | Set the VISCA option to Over IP in the camera's on-screen menu. |
 | AViPAS | AV-1070, 1071, 1080, 1081, 1082, 1250, 1280, 1281, 1361, 1362, 1560, 1562, 1563 | Not tested yet | VISCA over IP | Turning speeds aren't published, so following may need tuning. |
@@ -20,23 +17,87 @@ Last updated for version 0.16.0.
 | Canon | CR-N350, CR-N400, CR-X500 | Should work | Canon XC | As above. |
 | Other makes | Any with VISCA over IP and RTSP video | Should work | VISCA over IP | Choose "Marshall, or another VISCA camera". Saved shots and speeds may be off if it counts angles differently. |
 
+"Not tested yet" means it was built from the maker's own documents and checked against a pretend camera.
+"Should work" means there's no document for that exact model.
+
+## Camera checks
+
+✅ works on a real camera · ⚠️ works, with a problem · ❌ doesn't work · ⬜ nobody has told us yet
+
+### Connecting
+
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 2 | Spotter works out the make | Add it, then look at **Make** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 3 | **Find the video** finds the picture | Setup → Cameras → the camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 4 | Connects with its factory login, or one you typed | Same place | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 5 | Live picture plays | Main window | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 6 | **Check camera control** gets an answer | Setup → Cameras → the camera | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 7 | Comes back by itself after the camera restarts | Turn the camera off and on | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+### Moving
+
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 8 | Pans and tilts the right way | The arrows, all four directions | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 9 | Zooms in and out | The zoom buttons | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 10 | Stops straight away when you let go | Hold an arrow, then let go | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 11 | A saved shot lands in the same place | Save this view, aim away, then Go there | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 12 | The upside-down setting turns it the right way | Only for cameras hung upside down | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 13 | A Move takes the time you set and ends in the right place | Setup → Cameras → Moves → Try it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+### Following
+
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 14 | Follows one person smoothly | Someone walks slowly across the stage | ⚠️ ¹ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 15 | Stays on that person when others walk past | Tap a person, then have others cross | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 16 | Ignores people who aren't on the stage | Pin the stage area, then stand off it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 17 | Lets go when someone uses a joystick or other controller | Move the camera with it while Spotter follows | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 18 | Moves gently while live on the switcher | Needs tally from the switcher | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+### The whole job
+
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| 19 | The room survey finishes | Setup → Room → **Start empty-room survey** (uses your own Claude key) | ✅ ² | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 20 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+¹ Followed people at a real church, but was easily distracted by others as they arrived for a service. Following was changed
+in 0.11 to fix that; nobody has reported on it since.
+² Finished in a real, empty church. Its list of suggested shots was cut down afterwards.
+
+A column covers a family of cameras. The reports below say exactly which model was tried.
+
+## Reports
+
+| Date | Camera and firmware | Spotter | Checks that worked | Problems | Report |
+| --- | --- | --- | --- | --- | --- |
+| December 2026 | Marshall CV630-IP ×3, VCAS209 | 0.6 to 0.11 | 5, 6, 8, 9, 19 | 14: distracted by other people (changed in 0.11) | Spotter's own testing |
+
 ## Switchers
 
-| Make | Models | Control |
-| --- | --- | --- |
-| Ross | Carbonite | RossTalk, with TSL 3.1 tally |
+Spotter runs a Ross Carbonite over RossTalk, with TSL 3.1 tally.
 
-## Tried one? Tell us how it went
+| Check | Carbonite Solo | Other Carbonites |
+|---|:-:|:-:|
+| Fades a key on (the Lyrics button) | ✅ ³ | ⬜ |
+| Fades a key off | ⬜ | ⬜ |
+| Puts a camera on screen, smooth mix and straight cut | ⬜ | ⬜ |
+| Fade to black | ⬜ | ⬜ |
+| Tally: Spotter knows which camera is live | ⬜ | ⬜ |
+| Pulls in the switcher's input names | ⬜ | ⬜ |
+| **Find devices** finds it | ⬜ | ⬜ |
 
-[Open an issue](https://github.com/Surface-Collective-Co/spotter/issues/new) with the answers. Try it
-with nobody using the camera, because Spotter may start following people once it's connected. Please
-leave out passwords, network addresses and pictures of people: issues are public.
+³ The same command Spotter sends, sent by hand.
 
-1. Which model is it, and which firmware version?
-2. Did Spotter work out the make by itself?
-3. Did **Find the video** find the picture?
-4. What does **Check camera control** say?
-5. Do the arrows and zoom buttons move it the right way, and does it stop when you let go?
-6. Save a shot, point the camera somewhere else, then go back to the shot. Does it land in the same place?
-7. When it follows someone walking, is it smooth, too slow, or too jumpy?
-8. Make a Move and play it. Does it take about the time you set and end in the right place?
+## Sending a report
+
+[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)
+(it needs a free GitHub account). Try things with nobody using the camera, because Spotter may start
+following people once it's connected. Please leave out passwords, network addresses, church names and
+pictures of people: reports are public.
+
+**For maintainers:** add a row under Reports, then update that family's column. ✅ needs a report that names
+the model. If two reports disagree, use ⚠️ and say why in a note.

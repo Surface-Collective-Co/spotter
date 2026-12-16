@@ -36,6 +36,8 @@ checks straight away.
 4. **Setup → Camera jobs**: choose what each camera does in each part of the service.
 5. **Setup → Switcher**: type the Carbonite's address, then follow the tally steps on that page
    so Spotter knows which camera is on the screen.
+6. Once it's working, [tell us how your camera did](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
+   It helps the next church with the same one.
 
 ## During the service
 Tap the moment (Worship, Preaching, Announcements, Prayer). Click a person in a camera's picture

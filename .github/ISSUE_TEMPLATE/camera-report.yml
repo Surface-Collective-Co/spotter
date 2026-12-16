@@ -1,0 +1,99 @@
+name: Camera report
+description: Tell us how Spotter worked with your camera, good or bad. About five minutes.
+title: "Camera report: "
+labels: ["camera report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is how other churches learn what works. Even one or two checks help.
+
+        Try things **with nobody using the camera**: Spotter may start following people once it's connected.
+        This report is **public**, so please leave out passwords, network addresses, church names and pictures of people.
+  - type: dropdown
+    id: make
+    attributes:
+      label: Who made the camera?
+      options: [Marshall, AViPAS, Canon, Another make]
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Exact model
+      placeholder: for example CR-N300 or AV-2020
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Camera firmware version, if you can find it
+      description: Usually on the camera's own web page.
+  - type: input
+    id: spotter
+    attributes:
+      label: Spotter version
+      description: In Spotter, Setup → Help.
+      placeholder: for example 0.16.0
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: "## What worked?\nTick what you tried **and** saw working. Leave the rest empty."
+  - type: checkboxes
+    id: connecting
+    attributes:
+      label: Connecting
+      options:
+        - label: "1. Find devices finds it (Setup → Cameras → Find devices)"
+        - label: "2. Spotter works out the make (Add it, then look at Make)"
+        - label: "3. Find the video finds the picture (Setup → Cameras → the camera)"
+        - label: "4. Connects with its factory login, or one you typed (Same place)"
+        - label: "5. Live picture plays (Main window)"
+        - label: "6. Check camera control gets an answer (Setup → Cameras → the camera)"
+        - label: "7. Comes back by itself after the camera restarts (Turn the camera off and on)"
+  - type: checkboxes
+    id: moving
+    attributes:
+      label: Moving
+      options:
+        - label: "8. Pans and tilts the right way (The arrows, all four directions)"
+        - label: "9. Zooms in and out (The zoom buttons)"
+        - label: "10. Stops straight away when you let go (Hold an arrow, then let go)"
+        - label: "11. A saved shot lands in the same place (Save this view, aim away, then Go there)"
+        - label: "12. The upside-down setting turns it the right way (Only for cameras hung upside down)"
+        - label: "13. A Move takes the time you set and ends in the right place (Setup → Cameras → Moves → Try it)"
+  - type: checkboxes
+    id: following
+    attributes:
+      label: Following
+      options:
+        - label: "14. Follows one person smoothly (Someone walks slowly across the stage)"
+        - label: "15. Stays on that person when others walk past (Tap a person, then have others cross)"
+        - label: "16. Ignores people who aren't on the stage (Pin the stage area, then stand off it)"
+        - label: "17. Lets go when someone uses a joystick or other controller (Move the camera with it while Spotter follows)"
+        - label: "18. Moves gently while live on the switcher (Needs tally from the switcher)"
+  - type: checkboxes
+    id: the-whole-job
+    attributes:
+      label: The whole job
+      options:
+        - label: "19. The room survey finishes (Setup → Room → Start empty-room survey (uses your own Claude key))"
+        - label: "20. Runs a whole service without dropping out (A rehearsal counts too)"
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt wrong?
+      description: Give the check's number if you can. For example "14, too slow to keep up" or "11, lands a little to the left".
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)
+      description: The words Spotter showed when something failed, or how you use the camera.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no passwords, network addresses, church names or pictures of people in this report.
+          required: true
