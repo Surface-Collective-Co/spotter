@@ -43,6 +43,7 @@ public enum ConnectorCoverage {
         "CameraConfig.id": .internalOnly,
         "CameraConfig.name": .tool("change_camera"),
         "CameraConfig.kind": .tool("add_camera"),
+        "CameraConfig.make": .tool("change_camera"),
         "CameraConfig.host": .tool("change_camera"),
         "CameraConfig.viscaPort": .tool("change_camera"),
         "CameraConfig.framing": .tool("change_camera"),

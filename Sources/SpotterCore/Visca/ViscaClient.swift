@@ -25,7 +25,7 @@ public actor ViscaClient {
     private var connection: NWConnection?
     private var sequence: UInt32 = 0
     private var pending: [UInt32: (cont: CheckedContinuation<ViscaReply, Error>, timer: Task<Void, Never>)] = [:]
-    private var rawPending: (token: UInt32, cont: CheckedContinuation<ViscaReply, Error>, timer: Task<Void, Never>)?
+    private var rawPending: (token: UInt32, asked: [UInt8], cont: CheckedContinuation<ViscaReply, Error>, timer: Task<Void, Never>)?
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private var didResetSequence = false
@@ -147,7 +147,7 @@ public actor ViscaClient {
                 guard !Task.isCancelled else { return }
                 await self?.expire(seq)
             }
-            if framing == .raw { rawPending = (seq, cont, timer) } else { pending[seq] = (cont, timer) }
+            if framing == .raw { rawPending = (seq, payload, cont, timer) } else { pending[seq] = (cont, timer) }
             c.send(content: Data(bytes), completion: .contentProcessed { _ in })
         }
     }
@@ -166,10 +166,16 @@ public actor ViscaClient {
     private func handle(_ bytes: [UInt8]) {
         switch framing {
         case .raw:
-            guard let p = rawPending else { return }
-            rawPending = nil
-            p.timer.cancel()
-            p.cont.resume(returning: ViscaReply(bytes))
+            // Bare messages carry no number to match answers by, and a camera says "done" seconds
+            // after a move was accepted. Only take an answer of the kind that was asked for.
+            for message in Visca.split(bytes) {
+                guard let p = rawPending else { return }
+                let reply = ViscaReply(message)
+                guard Visca.answers(reply, to: p.asked) else { continue }
+                rawPending = nil
+                p.timer.cancel()
+                p.cont.resume(returning: reply)
+            }
         case .sonyHeader:
             guard let m = ViscaIP.decode(bytes), let entry = pending.removeValue(forKey: m.sequence) else { return }
             entry.timer.cancel()

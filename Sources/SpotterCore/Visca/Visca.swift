@@ -30,10 +30,13 @@ public enum Visca {
         panTiltDrive(panSpeed: 1, tiltSpeed: 1, pan: .stop, tilt: .stop)
     }
 
-    public static func absolutePosition(panSpeed: UInt8, tiltSpeed: UInt8, pan: Int, tilt: Int) -> [UInt8] {
+    /// `pan` and `tilt` are in Spotter's units; `cameraUnitsPerDegree` is what the camera counts in.
+    public static func absolutePosition(panSpeed: UInt8, tiltSpeed: UInt8, pan: Int, tilt: Int,
+                                        cameraUnitsPerDegree: Double = unitsPerDegree) -> [UInt8] {
         var b: [UInt8] = [header, 0x01, 0x06, 0x02, clampSpeed(panSpeed), clampSpeed(tiltSpeed)]
-        b += nibbles(clampPan(pan))
-        b += nibbles(clampTilt(tilt))
+        let scale = cameraUnitsPerDegree / unitsPerDegree
+        b += nibbles(scaled(clampPan(pan), by: scale))
+        b += nibbles(scaled(clampTilt(tilt), by: scale))
         b.append(terminator)
         return b
     }
@@ -75,11 +78,34 @@ public enum Visca {
 
     public static func isInquiry(_ message: [UInt8]) -> Bool { message.count > 1 && message[1] == 0x09 }
 
+    /// Separate messages that arrived together in one packet.
+    static func split(_ bytes: [UInt8]) -> [[UInt8]] {
+        bytes.split(separator: terminator, omittingEmptySubsequences: true).map { Array($0) + [terminator] }
+    }
+
+    /// Could this reply be the answer to that message? (For bare VISCA, which doesn't number them.)
+    static func answers(_ reply: ViscaReply, to message: [UInt8]) -> Bool {
+        switch reply {
+        case .error: return true
+        case .ack, .completion: return !isInquiry(message)
+        case .inquiryData(let d):
+            guard isInquiry(message) else { return false }
+            if message == panTiltPositionInquiry() { return d.count == 8 }
+            if message == zoomPositionInquiry() { return d.count == 4 }
+            return true
+        case .unknown: return false
+        }
+    }
+
     // MARK: Helpers
 
     static func clampSpeed(_ s: UInt8) -> UInt8 { max(1, min(0x18, s)) }
     static func clampPan(_ v: Int) -> UInt16 { UInt16(bitPattern: Int16(max(-panLimit, min(panLimit, v)))) }
     static func clampTilt(_ v: Int) -> UInt16 { UInt16(bitPattern: Int16(max(tiltMin, min(tiltMax, v)))) }
+
+    private static func scaled(_ v: UInt16, by scale: Double) -> UInt16 {
+        scale == 1 ? v : UInt16(bitPattern: Int16(clamping: Int((Double(Int16(bitPattern: v)) * scale).rounded())))
+    }
 
     /// Splits a 16-bit value into four bytes of 4 bits each (0p 0q 0r 0s).
     public static func nibbles(_ v: UInt16) -> [UInt8] {

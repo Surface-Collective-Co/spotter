@@ -16,13 +16,15 @@ public struct FoundDevice: Codable, Identifiable, Hashable, Sendable {
     public var viscaPort: Int?
     /// For a switcher: the RossTalk control port.
     public var controlPort: Int?
+    /// For a camera: who made it, when it could be told.
+    public var make: CameraMake?
 
     public var id: String { "\(kind.rawValue)@\(host)" }
 
     public init(kind: Kind, host: String, name: String, detail: String,
-                viscaPort: Int? = nil, controlPort: Int? = nil) {
+                viscaPort: Int? = nil, controlPort: Int? = nil, make: CameraMake? = nil) {
         self.kind = kind; self.host = host; self.name = name; self.detail = detail
-        self.viscaPort = viscaPort; self.controlPort = controlPort
+        self.viscaPort = viscaPort; self.controlPort = controlPort; self.make = make
     }
 }
 
@@ -30,8 +32,8 @@ public struct FoundDevice: Codable, Identifiable, Hashable, Sendable {
 /// from the makers' manuals, so they are public knowledge, not secrets. Spotter tries them so it
 /// can connect on its own when nothing has been changed.
 public enum DefaultCredentials {
-    /// Marshall PTZ cameras (newest firmware first).
-    public static let cameraLogins: [(user: String, password: String)] = [("admin", "9999"), ("admin", "admin")]
+    /// Every make's camera logins.
+    public static let cameraLogins = CameraMake.allCases.flatMap(\.factoryLogins)
 
     /// Is this the login a camera ships with (so it should be flagged as still on the factory password)?
     public static func isFactoryCameraLogin(user: String?, password: String?) -> Bool {
@@ -49,7 +51,8 @@ public protocol PortProber: Sendable {
 /// Looks for cameras and switchers by knocking on the ports they answer on. Pure logic over a
 /// `PortProber`, so the network stays out of it and it can be unit-tested.
 public struct DeviceScanner: Sendable {
-    /// Ports a Marshall camera serves RTSP video on (most common first).
+    /// Ports cameras serve RTSP video on: Marshall's own first, then the usual one, which AViPAS
+    /// and Canon use too.
     public static let cameraPorts: [UInt16] = [8557, 554, 8554, 8556]
     /// Ross RossTalk control port.
     public static let switcherPort: UInt16 = 7788
@@ -57,7 +60,9 @@ public struct DeviceScanner: Sendable {
     public static let cameraControlPort = Int(ViscaIP.defaultPort)
 
     let prober: PortProber
-    public init(prober: PortProber) { self.prober = prober }
+    /// Asks the cameras found what make they are (nil: don't ask).
+    let detector: CameraDetector?
+    public init(prober: PortProber, detector: CameraDetector? = nil) { self.prober = prober; self.detector = detector }
 
     /// Knocks on every host's camera and switcher ports (bounded so it never floods the network)
     /// and returns what answered, cameras and switchers, in address order.
@@ -91,11 +96,26 @@ public struct DeviceScanner: Sendable {
             i += window
         }
 
+        // Only Marshalls use their own video port; the usual one could be any make.
+        var makes: [String: CameraMake] = [:]
+        if let detector {
+            let unsure = cameraHits.filter { !$0.value.contains(Self.cameraPorts[0]) }.map(\.key)
+            makes = await withTaskGroup(of: (String, CameraMake?).self) { group in
+                for h in unsure { group.addTask { (h, await detector.make(of: h)) } }
+                var out: [String: CameraMake] = [:]
+                for await (h, make) in group { out[h] = make }
+                return out
+            }
+        }
+
         var devices: [FoundDevice] = []
         for h in hosts.sorted(by: Self.byAddress) {
             if let ports = cameraHits[h], let best = Self.cameraPorts.first(where: { ports.contains($0) }) {
-                devices.append(FoundDevice(kind: .camera, host: h, name: "Camera at \(h)",
-                                           detail: "answers video on port \(best)", viscaPort: Self.cameraControlPort))
+                let make = makes[h]
+                let brand = make.flatMap { $0 == .marshall ? nil : $0.shortName + " camera" }
+                devices.append(FoundDevice(kind: .camera, host: h, name: "\(brand ?? "Camera") at \(h)",
+                                           detail: "answers video on port \(best)",
+                                           viscaPort: make?.controlPort ?? Self.cameraControlPort, make: make))
             }
             if switcherHits.contains(h) {
                 devices.append(FoundDevice(kind: .switcher, host: h, name: "Switcher at \(h)",

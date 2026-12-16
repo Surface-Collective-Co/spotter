@@ -1,10 +1,13 @@
 import Foundation
 import Network
 
-/// Answers VISCA over IP like a Marshall camera would, steering a `VirtualPTZ`.
+/// Answers VISCA over IP like a Marshall (or AViPAS) camera would, steering a `VirtualPTZ`.
 /// Used by the camera simulator and by tests.
 public final class FakeViscaCamera: @unchecked Sendable {
     public let head: VirtualPTZ
+    public let make: CameraMake
+    /// Send "done" for each command this long after accepting it, as real heads do.
+    public var completionDelay = 0.0
     public private(set) var port: UInt16 = 0
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "spotter.fakevisca")
@@ -12,7 +15,7 @@ public final class FakeViscaCamera: @unchecked Sendable {
     private var log: [[UInt8]] = []
     private var connections: [NWConnection] = []
 
-    public init(head: VirtualPTZ) { self.head = head }
+    public init(head: VirtualPTZ, make: CameraMake = .marshall) { self.head = head; self.make = make }
 
     /// Every VISCA payload received, oldest first.
     public var received: [[UInt8]] { lock.withLock { log } }
@@ -54,29 +57,37 @@ public final class FakeViscaCamera: @unchecked Sendable {
     }
 
     private func handle(_ bytes: [UInt8], on c: NWConnection) {
-        guard let m = ViscaIP.decode(bytes) else { return }
+        let bare = make.framing == .raw
+        let decoded = bare ? ViscaIP.Message(type: Visca.isInquiry(bytes) ? .inquiry : .command, sequence: 0, payload: bytes)
+                           : ViscaIP.decode(bytes)
+        guard let m = decoded, m.payload.first == Visca.header || m.type == .control else { return }
         func reply(_ payload: [UInt8], type: ViscaIP.PayloadType = .reply) {
-            c.send(content: Data(ViscaIP.encode(.init(type: type, sequence: m.sequence, payload: payload))),
+            c.send(content: Data(bare ? payload : ViscaIP.encode(.init(type: type, sequence: m.sequence, payload: payload))),
                    completion: .contentProcessed { _ in })
         }
         if m.type == .control { reply([0x01], type: .controlReply); return }
         let p = m.payload
         lock.withLock { log.append(p) }
         if m.type == .inquiry {
-            let pos = head.position
+            let pos = head.position, scale = make.viscaUnitsPerDegree / Visca.unitsPerDegree
+            func own(_ units: Int) -> UInt16 { UInt16(bitPattern: Int16(clamping: Int((Double(units) * scale).rounded()))) }
             switch Array(p.dropFirst(1).dropLast()) {
             case [0x09, 0x04, 0x00]: reply([0x90, 0x50, 0x02, 0xFF])
             case [0x09, 0x04, 0x47]: reply([0x90, 0x50] + Visca.nibbles(UInt16(clamping: pos.zoom)) + [0xFF])
             case [0x09, 0x06, 0x12]:
-                reply([0x90, 0x50] + Visca.nibbles(UInt16(bitPattern: Int16(clamping: pos.pan)))
-                      + Visca.nibbles(UInt16(bitPattern: Int16(clamping: pos.tilt))) + [0xFF])
+                reply([0x90, 0x50] + Visca.nibbles(own(pos.pan))
+                      + Visca.nibbles(own(pos.tilt)) + [0xFF])
             default: reply([0x90, 0x60, 0x02, 0xFF])
             }
             return
         }
         guard apply(p) else { reply([0x90, 0x60, 0x02, 0xFF]); return }
         reply([0x90, 0x41, 0xFF])
-        reply([0x90, 0x51, 0xFF])
+        if completionDelay > 0 {
+            queue.asyncAfter(deadline: .now() + completionDelay) { reply([0x90, 0x51, 0xFF]) }
+        } else {
+            reply([0x90, 0x51, 0xFF])
+        }
     }
 
     /// Carries out a command on the pretend head. Returns false if not understood.
@@ -91,8 +102,9 @@ public final class FakeViscaCamera: @unchecked Sendable {
             let tilt: Double = body[6] == 0x01 ? ts : body[6] == 0x02 ? -ts : 0
             head.setDrive(pan: pan, tilt: tilt)
         case [0x01, 0x06, 0x02] where body.count == 13:  // absolute position
-            let pan = Int(Int16(bitPattern: Visca.fromNibbles(body[5..<9])))
-            let tilt = Int(Int16(bitPattern: Visca.fromNibbles(body[9..<13])))
+            let scale = Visca.unitsPerDegree / make.viscaUnitsPerDegree
+            let pan = Int((Double(Int16(bitPattern: Visca.fromNibbles(body[5..<9]))) * scale).rounded())
+            let tilt = Int((Double(Int16(bitPattern: Visca.fromNibbles(body[9..<13]))) * scale).rounded())
             head.glidePanTilt(pan: pan, tilt: tilt, speed: Double(body[3]) / 24)
         case [0x01, 0x06, 0x04]:
             head.glidePanTilt(pan: 0, tilt: 0, speed: 0.5)

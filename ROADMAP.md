@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Current capabilities
-- Engine: VISCA over IP, RTSP video (H.264/H.265), person detection, tracking, smooth framing.
+- Cameras: Marshall; AViPAS and Canon PTZ models (built from the makers' documents, waiting for a try on real ones).
+- Engine: VISCA over IP and Canon XC, RTSP video (H.264/H.265), person detection, tracking, smooth framing.
 - Modes with per-camera jobs: follow (close/medium/wide), hold a saved shot, rotate through shots, stay still.
 - On-air behaviour from Ross TSL 3.1 tally (or from Spotter's own takes when tally isn't set up).
 - Joystick detection: Spotter backs off a camera someone is driving by hand.

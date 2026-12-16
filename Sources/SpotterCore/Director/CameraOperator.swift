@@ -132,7 +132,7 @@ public final class CameraOperator: @unchecked Sendable {
         let videoStatus = video?.status ?? "No video"
         return OperatorSnapshot(frame: frame, tracks: tracks, status: st, onAir: isOnAir(),
                                 videoStatus: frozen && videoStatus == "Live" ? "Waiting for video to resume…" : videoStatus,
-                                controlProblem: (ptz as? ViscaPTZ)?.lastError,
+                                controlProblem: ptz.lastError,
                                 position: pos, paused: p, lockedTargetID: locked, isMovingToShot: shotMove, recentPosition: recent, confirmedShotID: confirmed, manualControl: manual)
     }
 

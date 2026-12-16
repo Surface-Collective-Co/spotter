@@ -359,8 +359,9 @@ extension AppModel {
         ]
         if c.kind == .network {
             out["address"] = c.host
+            out["camera_make"] = ConnectorEdits.makeName(c.make)
             out["control_port"] = c.viscaPort
-            out["control_style"] = c.framing == .raw ? "bare" : "normal"
+            if c.make != .canon { out["control_style"] = c.framing == .raw ? "bare" : "normal" }
             out["video_address"] = c.streamURL.isEmpty ? "found automatically" : c.streamURL
             out["video_username"] = c.username
         }

@@ -24,6 +24,11 @@
 	<string>public.app-category.video</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Spotter uses this Mac's camera only for the practice camera, so you can try following at home.</string>
 	<key>NSHumanReadableCopyright</key>
