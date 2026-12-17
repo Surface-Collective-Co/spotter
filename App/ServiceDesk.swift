@@ -37,13 +37,13 @@ struct ServiceDesk: View {
                     let snapshot = model.snapshots[camera.id]
                     VStack(alignment: .leading, spacing: 6) {
                         Text(camera.name).font(.headline)
-                        Text(snapshot?.frame == nil ? (snapshot?.videoStatus ?? "No preview") : "Video live")
-                        Text(snapshot?.recentPosition == nil ? "Waiting for camera position" : "Position responding")
+                        if camera.expectsVideo { Text(snapshot?.frame == nil ? (snapshot?.videoStatus ?? "No preview") : "Video live") }
+                        Text(snapshot?.recentPosition == nil ? "Waiting for the camera" : camera.turns ? "Position responding" : "Answering. A person points it.")
                         Text(snapshot?.status.text ?? "Waiting for camera")
-                        if camera.shots.isEmpty {
+                        if camera.shots.isEmpty && camera.turns {
                             Text("No saved shots").foregroundStyle(Palette.muted)
                         }
-                        ForEach(camera.shots) { shot in
+                        ForEach(camera.usableShots) { shot in
                             let atShot = snapshot?.recentPosition?.isNear(shot.position) == true
                                 && snapshot?.isMovingToShot == false && snapshot?.frame != nil
                             Label(shot.name, systemImage: atShot ? "checkmark.circle.fill" : "viewfinder")

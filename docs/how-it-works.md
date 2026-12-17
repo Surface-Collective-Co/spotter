@@ -35,6 +35,14 @@ Marshall units: 160 per degree, zoom 0…0x4000. None of this has been tried on 
   so Moves correct them from the camera's position.
 - Video: `rtsp://IP:554/rtpstream/config1` (1080p H.264) and `config2`.
 
+**Blackmagic** studio, broadcast and cinema cameras (Blackmagic's Camera REST API)
+- `http://IP/control/api/v1/…`, JSON, no login. A redirect means the camera only takes secure connections, or its web
+  media manager is off; it isn't followed. Their recorders answer the same way, so a camera is told by `/lens/iris`.
+- There's nothing to turn it with and no picture: `CameraMake.turns` and `sendsVideo` are false, so it never gets a job, shots,
+  moves, following or the room survey. Zoom and focus take a place from 0 to 1, so holding a button walks them there.
+- Of the three ways the manual gives to set the iris, published records of real cameras show only `apertureStop` moving it.
+- Older software leaves out the pages that say what it can be set to. Spotter then offers the usual values.
+
 A new camera's make is worked out by asking where it points in each make's way (`CameraDetector`);
 nothing moves. AV-2000 models answer like a Marshall, so their video path tells them apart.
 

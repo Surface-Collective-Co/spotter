@@ -221,6 +221,11 @@ extension AppModel {
     @discardableResult
     func useLook(_ id: UUID, _ look: SavedLook) async -> String? {
         if let no = liveRefusal(id, "the new look") { pictures[id]?.note = no; return no }
+        if let make = camera(id)?.make, !look.picture.fits(make) {
+            let no = "“\(look.name)” was saved from another make of camera, so its numbers don't fit this one. Save it again."
+            pictures[id]?.note = no
+            return no
+        }
         let problem = await withPicture(id, "Changing to “\(look.name)”…") { control in
             let missed = try await control.use(look.picture)
             return "Changed to “\(look.name)”." + (missed.isEmpty ? "" : " The camera didn't take: \(missed.joined(separator: ", ")).")

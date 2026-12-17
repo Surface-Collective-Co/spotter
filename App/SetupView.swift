@@ -134,7 +134,7 @@ struct CameraEditor: View {
                     .onSubmit { model.updateCamera(camera, restart: false) }
                 if camera.kind == .network {
                     TextField("Address", text: $camera.host, prompt: Text("for example 192.168.1.101"))
-                        .onSubmit { camera.streamURL = ""; model.updateCamera(camera, restart: true); model.findStream(for: camera.id) }
+                        .onSubmit { if camera.make.sendsVideo { camera.streamURL = "" }; model.updateCamera(camera, restart: true); model.findStream(for: camera.id) }
                     Picker("Make", selection: Binding(
                         get: { camera.make },
                         set: { make in
@@ -162,7 +162,7 @@ struct CameraEditor: View {
                             model.updateCamera(camera, restart: false)
                             model.findStream(for: camera.id)
                         }
-                        .disabled(camera.host.isEmpty || model.findingStream.contains(camera.id))
+                        .disabled(camera.host.isEmpty || model.findingStream.contains(camera.id) || !camera.make.sendsVideo)
                         Button("Check camera control") {
                             model.updateCamera(camera, restart: false)
                             Task { controlCheck = await model.checkControl(camera.id) }
@@ -190,17 +190,18 @@ struct CameraEditor: View {
                 }
 
                 Section("Advanced") {
-                    TextField("Video address", text: $camera.streamURL, prompt: Text("found automatically"))
+                    TextField("Video address", text: $camera.streamURL, prompt: Text(camera.make.sendsVideo ? "found automatically" : "none"))
                         .onSubmit { model.updateCamera(camera, restart: true) }
                     TextField("Control port", value: $camera.viscaPort, format: .number.grouping(.never))
                         .onSubmit { model.updateCamera(camera, restart: true) }
-                    if camera.make != .canon {
+                    if camera.make != .canon && camera.turns {
                         Picker("Control message style", selection: $camera.framing) {
                             Text("Marshall / Sony (normal)").tag(ViscaFraming.sonyHeader)
                             Text("Bare VISCA").tag(ViscaFraming.raw)
                         }
                         .onChange(of: camera.framing) { model.updateCamera(camera, restart: true) }
                     }
+                    if camera.turns {
                     Stepper("Fastest pan speed: \(camera.maxPanSpeed)", value: $camera.maxPanSpeed, in: 4...24)
                         .onChange(of: camera.maxPanSpeed) { model.updateCamera(camera, restart: true) }
                     Stepper("Fastest tilt speed: \(camera.maxTiltSpeed)", value: $camera.maxTiltSpeed, in: 4...24)
@@ -208,8 +209,10 @@ struct CameraEditor: View {
                     Toggle("Camera is mounted upside down / turns the wrong way", isOn: Binding(
                         get: { camera.invertPan },
                         set: { camera.invertPan = $0; camera.invertTilt = $0; model.updateCamera(camera, restart: true) }))
+                    }
                 }
-
+            }
+            if camera.kind == .network && camera.turns {
                 Section {
                     Toggle("Ignore people outside the stage area", isOn: Binding(
                         get: { camera.stageZone != nil },
@@ -271,6 +274,7 @@ struct CameraEditor: View {
                 }
             }
 
+            if camera.turns {
             Section {
                 JoystickPad(cameraID: camera.id)
                 HStack {
@@ -327,6 +331,7 @@ struct CameraEditor: View {
             }
 
             MovesEditor(cameraID: camera.id)
+            }
 
             Section {
                 Button("Remove this camera", role: .destructive) { confirmRemove = true }
@@ -535,7 +540,7 @@ struct JobsSetup: View {
                 ForEach(ServiceMode.serviceModes.filter { $0 != .manual }) { mode in
                     VStack(alignment: .leading, spacing: 8) {
                         Label(mode.title, systemImage: mode.symbol).font(.title3.weight(.semibold))
-                        ForEach(model.settings.cameras) { cam in
+                        ForEach(model.settings.cameras.filter(\.turns)) { cam in
                             JobRow(mode: mode, camera: cam)
                         }
                     }

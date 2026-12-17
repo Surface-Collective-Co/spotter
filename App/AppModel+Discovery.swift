@@ -49,9 +49,10 @@ extension AppModel {
         var said = addFoundDevice(d)
         if d.kind == .camera, let name = a.string("name"), !name.isEmpty,
            var cam = settings.cameras.last, cam.host == d.host {
+            let before = cam.name
             cam.name = name
             updateCamera(cam, restart: false)
-            said = "Added \(name) at \(d.host) and looking for its video and login now."
+            said = said.replacingOccurrences(of: "Added \(before)", with: "Added \(name)")
         }
         return .text(said)
     }

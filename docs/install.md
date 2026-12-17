@@ -29,6 +29,9 @@ checks straight away.
      name and password in Spotter. RTP has to be on under **System → Server → RTP**, and the camera
      can't be in standby.
    - **AViPAS AV-2000** models: in the camera's on-screen menu, set the VISCA option to **Over IP**.
+   - **Blackmagic** cameras: in Blackmagic Camera Setup, turn on the web media manager under **Network Access** (not the
+     secure-only choice). These cameras have no motors, so a person points them; Spotter looks after their color,
+     brightness and focus. They don't send Spotter a picture, so there's no video to find.
    - Marshall cameras send their main video at `rtsp://<address>:8557/h264`. After a Marshall
      firmware update, use **Reboot** on the camera's web page, or its focus can stay broken.
 2. Set each camera's **Switcher input** (which input it's plugged into on the switcher).

@@ -34,7 +34,7 @@ extension AppModel {
             surveyStatus = ClaudeError.overBudget(settings.ai.monthlyCapDollars).localizedDescription
             return
         }
-        let ids = settings.cameras.map(\.id).filter { operators[$0] != nil }
+        let ids = settings.cameras.filter(\.turns).map(\.id).filter { operators[$0] != nil }
         guard !ids.isEmpty else {
             surveyStatus = "There are no cameras to survey."
             return

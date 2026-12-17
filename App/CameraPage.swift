@@ -27,7 +27,10 @@ struct CameraPage: View {
     @State private var picking = false
     @State private var pendingTake: String?
 
-    private var part: Part { Part(rawValue: partRaw) ?? .control }
+    private var part: Part {
+        let p = Part(rawValue: partRaw) ?? .control
+        return p == .following && !camera.turns ? .picture : p
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -44,12 +47,12 @@ struct CameraPage: View {
                 if wide {
                     column(width: panel) { CameraControlPanel(camera: camera) }
                     VStack(spacing: 8) {
-                        parts([.picture, .following], chosen: part == .control ? .picture : part)
+                        if camera.turns { parts([.picture, .following], chosen: part == .control ? .picture : part) }
                         column(width: panel) { content(part == .control ? .picture : part) }
                     }
                 } else {
                     VStack(spacing: 8) {
-                        parts(Part.allCases, chosen: part)
+                        parts(camera.turns ? Part.allCases : [.control, .picture], chosen: part)
                         column(width: panel) { content(part) }
                     }
                 }
@@ -219,7 +222,7 @@ struct CameraStage: View {
                 }
                 .frame(width: w, height: h)
             }
-            tools
+            if camera.expectsVideo { tools }
         }
         .task(id: HelperKey(camera: camera.id, bright: tooBright, edges: sharpEdges)) { await drawHelpers() }
     }
@@ -385,6 +388,21 @@ struct CameraControlPanel: View {
     @State private var deleting: SavedShot?
 
     var body: some View {
+        if camera.turns { turning } else {
+            PageSection("Zoom") {
+                HStack(spacing: 8) {
+                    HoldButton(title: "Wider", symbol: "minus.magnifyingglass", help: "Hold to zoom out") { model.nudge(camera.id, pan: 0, tilt: 0, zoom: $0 ? -0.4 : 0) }
+                    HoldButton(title: "Closer", symbol: "plus.magnifyingglass", help: "Hold to zoom in") { model.nudge(camera.id, pan: 0, tilt: 0, zoom: $0 ? 0.4 : 0) }
+                }
+                .disabled(model.pictureRefusal(camera.id) != nil)
+                Text("Only for lenses with a zoom motor. A person points this camera.").font(.caption).foregroundStyle(Palette.muted)
+            }
+            FocusSection(camera: camera)
+        }
+    }
+
+    @ViewBuilder
+    private var turning: some View {
         let snap = model.snapshots[camera.id]
         PageSection("Move") {
             if model.rehearsal && camera.kind == .network {
@@ -608,12 +626,15 @@ struct FocusSection: View {
     var body: some View {
         let byHand = model.focusByHand.contains(camera.id)
         let canOnce = model.pictures[camera.id]?.state?.options.canFocusOnce != false
+        let canItself = model.pictures[camera.id]?.state?.options.canFocusByItself ?? camera.turns
         PageSection("Focus") {
+            if canItself {
             Picker("", selection: Binding(get: { byHand }, set: { model.focus(camera.id, $0 ? .manual : .auto) })) {
                 Text("Automatic").tag(false)
                 Text("By hand").tag(true)
             }
             .pickerStyle(.segmented).labelsHidden()
+            }
             HStack(spacing: 8) {
                 if canOnce {
                     Button("Focus now") { model.focus(camera.id, .once) }
@@ -624,7 +645,7 @@ struct FocusSection: View {
                 HoldButton(title: "Farther", symbol: "plus") { model.focus(camera.id, $0 ? .farther(0.35) : .stop) }
             }
             .disabled(model.pictureRefusal(camera.id) != nil)
-            if byHand {
+            if byHand && canItself {
                 Label("Focus stays where it is, so the picture can go soft when people or the camera move.", systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Palette.accent)
             }
@@ -636,6 +657,7 @@ struct FocusSection: View {
 private struct HoldButton: View {
     let title: String
     let symbol: String
+    var help: String?
     /// true when pressed, false when let go.
     let hold: (Bool) -> Void
     @GestureState private var held = false
@@ -652,7 +674,7 @@ private struct HoldButton: View {
             .gesture(DragGesture(minimumDistance: 0).updating($held) { _, s, _ in s = true })
             .onChange(of: held) { working = held; hold(held) }
             .onDisappear { if working { hold(false) } }
-            .help("Hold to focus \(title.lowercased())")
+            .help(help ?? "Hold to focus \(title.lowercased())")
     }
 }
 

@@ -39,10 +39,12 @@ public enum ExposureMode: String, Codable, CaseIterable, Sendable {
 
 /// The picture settings that go up and down.
 public enum PictureValue: String, Codable, CaseIterable, Sendable {
-    case red, blue, colorStrength, brightness, iris, shutter, gain
+    case warmth, tint, red, blue, colorStrength, brightness, iris, shutter, gain
 
     public var title: String {
         switch self {
+        case .warmth: return "Warmth"
+        case .tint: return "Tint"
         case .red: return "Red"
         case .blue: return "Blue"
         case .colorStrength: return "Color strength"
@@ -55,6 +57,8 @@ public enum PictureValue: String, Codable, CaseIterable, Sendable {
 
     public var help: String {
         switch self {
+        case .warmth: return "Set it to the color of the light. Higher makes the picture warmer, lower cooler."
+        case .tint: return "Takes out a green or pink tint that some lights leave."
         case .red: return "More red makes the picture warmer."
         case .blue: return "More blue makes the picture cooler."
         case .colorStrength: return "How strong the colors are."
@@ -72,6 +76,9 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
     public var whiteBalance: WhiteBalance?
     public var exposure: ExposureMode?
     public var backlight: Bool?
+    /// The color of the light, in kelvins.
+    public var warmth: Int?
+    public var tint: Int?
     public var red: Int?
     public var blue: Int?
     public var colorStrength: Int?
@@ -87,6 +94,8 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
     public subscript(_ v: PictureValue) -> Int? {
         get {
             switch v {
+            case .warmth: return warmth
+            case .tint: return tint
             case .red: return red
             case .blue: return blue
             case .colorStrength: return colorStrength
@@ -98,6 +107,8 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
         }
         set {
             switch v {
+            case .warmth: warmth = newValue
+            case .tint: tint = newValue
             case .red: red = newValue
             case .blue: blue = newValue
             case .colorStrength: colorStrength = newValue
@@ -115,7 +126,7 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
     /// the camera itself, so changing them would do nothing.
     public func listens(to v: PictureValue) -> Bool {
         switch v {
-        case .red, .blue: return whiteBalance == .manual
+        case .warmth, .tint, .red, .blue: return whiteBalance == .manual
         case .colorStrength: return true
         case .brightness: return exposure != .manual
         case .iris: return exposure == .manual || exposure == .irisFirst
@@ -143,13 +154,17 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
         for v in PictureValue.allCases {
             guard let wanted = self[v], options.scale(v) != nil, options.blocked[v] == nil, after.listens(to: v) else { continue }
             // A mode that was just switched on may bring its own numbers with it, so send these again.
-            let modeChanged = (v == .red || v == .blue) ? after.whiteBalance != now.whiteBalance
+            let modeChanged = [.warmth, .tint, .red, .blue].contains(v) ? after.whiteBalance != now.whiteBalance
                 : v == .colorStrength ? false : after.exposure != now.exposure
             if modeChanged || now[v] != wanted { out.append(.value(v, wanted)) }
         }
         if let b = backlight, now.backlight != nil, b != now.backlight, after.exposure == .auto { out.append(.backlight(b)) }
         return out
     }
+
+    /// Every make counts in its own numbers, and only Blackmagic cameras have a warmth. The rest would mean
+    /// something else entirely there, and the other way round.
+    public func fits(_ make: CameraMake) -> Bool { (warmth != nil) == (make == .blackmagic) }
 
     /// Settings that ended up different from what was asked, in words.
     public func missed(in now: PictureSettings, options: PictureOptions) -> [String] {
@@ -164,7 +179,7 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case whiteBalance, exposure, backlight, red, blue, colorStrength, brightness, iris, shutter, gain
+        case whiteBalance, exposure, backlight, warmth, tint, red, blue, colorStrength, brightness, iris, shutter, gain
     }
 
     public init(from decoder: Decoder) throws {
@@ -172,6 +187,8 @@ public struct PictureSettings: Codable, Equatable, Hashable, Sendable {
         whiteBalance = try? c.decodeIfPresent(WhiteBalance.self, forKey: .whiteBalance)
         exposure = try? c.decodeIfPresent(ExposureMode.self, forKey: .exposure)
         backlight = try? c.decodeIfPresent(Bool.self, forKey: .backlight)
+        warmth = try? c.decodeIfPresent(Int.self, forKey: .warmth)
+        tint = try? c.decodeIfPresent(Int.self, forKey: .tint)
         red = try? c.decodeIfPresent(Int.self, forKey: .red)
         blue = try? c.decodeIfPresent(Int.self, forKey: .blue)
         colorStrength = try? c.decodeIfPresent(Int.self, forKey: .colorStrength)
@@ -225,6 +242,8 @@ public struct PictureOptions: Equatable, Sendable {
     /// It can take its white from whatever it's pointed at.
     public var canSetWhite: Bool
     public var canFocusOnce: Bool
+    /// It can keep itself in focus.
+    public var canFocusByItself = true
 
     public init(whiteBalances: [WhiteBalance] = [], exposures: [ExposureMode] = [], scales: [PictureValue: PictureScale] = [:],
                 blocked: [PictureValue: String] = [:], canSetWhite: Bool = false, canFocusOnce: Bool = true) {

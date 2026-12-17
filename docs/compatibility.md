@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.23.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.24.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -15,6 +15,7 @@ it takes about ten minutes, and one check is still useful.
 | AViPAS | AV-1161 | **Doesn't work** | None | Can't be controlled over the network this way. |
 | Canon | CR-N100, CR-N300, CR-N500, CR-N700, CR-X300 | Not tested yet | Canon XC | Needs a login made on the camera. Zoom speeds aren't published, so Moves may need tuning. |
 | Canon | CR-N350, CR-N400, CR-X500 | Should work | Canon XC | As above. |
+| Blackmagic | Studio Camera (4K Plus, 4K Pro, 6K Pro and G2), URSA Broadcast G2, Pocket and other cinema cameras with web control | Not tested yet | Blackmagic's Camera REST API | **Color, brightness and focus only.** They have no motors, so a person points them, and they don't send Spotter a picture. Needs the web media manager turned on in Blackmagic Camera Setup. |
 | Other makes | Any with VISCA over IP and RTSP video | Should work | VISCA over IP | Choose "Marshall, or another VISCA camera". Saved shots and speeds may be off if it counts angles differently. |
 
 "Not tested yet" means it was built from the maker's own documents and checked against a pretend camera.
@@ -22,65 +23,68 @@ it takes about ten minutes, and one check is still useful.
 
 ## Camera checks
 
-✅ works on a real camera · ⚠️ works, with a problem · ❌ doesn't work · ⬜ nobody has told us yet
+✅ works on a real camera · ⚠️ works, with a problem · ❌ doesn't work · ⬜ nobody has told us yet · – this make doesn't have it
 
 ### Connecting
 
-| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 2 | Spotter works out the make | Add it, then look at **Make** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 3 | **Find the video** finds the picture | Setup → Cameras → the camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 4 | Connects with its factory login, or one you typed | Same place | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 5 | Live picture plays | Main window | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 6 | **Check camera control** gets an answer | Setup → Cameras → the camera | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 7 | Comes back by itself after the camera restarts | Turn the camera off and on | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X | Blackmagic |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 2 | Spotter works out the make | Add it, then look at **Make** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 3 | **Find the video** finds the picture | Setup → Cameras → the camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 4 | Connects with its factory login, or one you typed | Same place | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 5 | Live picture plays | Main window | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 6 | **Check camera control** gets an answer | Setup → Cameras → the camera | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 7 | Comes back by itself after the camera restarts | Turn the camera off and on | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ### Moving
 
-| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 8 | Pans and tilts the right way | The arrows, all four directions | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 9 | Zooms in and out | The zoom buttons | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 10 | Stops straight away when you let go | Hold an arrow, then let go | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 11 | A saved shot lands in the same place | Save this view, aim away, then Go there | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 12 | The upside-down setting turns it the right way | Only for cameras hung upside down | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 13 | A Move takes the time you set and ends in the right place | Setup → Cameras → Moves → Try it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X | Blackmagic |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 8 | Pans and tilts the right way | The arrows, all four directions | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 9 | Zooms in and out | The zoom buttons | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 10 | Stops straight away when you let go | Hold an arrow, then let go | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 11 | A saved shot lands in the same place | Save this view, aim away, then Go there | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 12 | The upside-down setting turns it the right way | Only for cameras hung upside down | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 13 | A Move takes the time you set and ends in the right place | Setup → Cameras → Moves → Try it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
 
 ### Following
 
-| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 14 | Follows one person smoothly | Someone walks slowly across the stage | ⚠️ ¹ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 15 | Stays on that person when others walk past | Tap a person, then have others cross | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 16 | Ignores people who aren't on the stage | Pin the stage area, then stand off it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 17 | Lets go when someone uses a joystick or other controller | Move the camera with it while Spotter follows | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 18 | Moves gently while live on the switcher | Needs tally from the switcher | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X | Blackmagic |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 14 | Follows one person smoothly | Someone walks slowly across the stage | ⚠️ ¹ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 15 | Stays on that person when others walk past | Tap a person, then have others cross | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 16 | Ignores people who aren't on the stage | Pin the stage area, then stand off it | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 17 | Lets go when someone uses a joystick or other controller | Move the camera with it while Spotter follows | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 18 | Moves gently while live on the switcher | Needs tally from the switcher | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
 
 ### The whole job
 
-| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 19 | The room survey finishes | Setup → Room → **Start empty-room survey** (uses your own Claude key) | ✅ ² | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 20 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X | Blackmagic |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 19 | The room survey finishes | Setup → Room → **Start empty-room survey** (uses your own Claude key) | ✅ ² | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 20 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ### Picture and focus
 
-| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| 21 | **Focus** switches between automatic and by hand, and shows which one it's on | Click the camera's name → Control | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 22 | **Focus now**, **Nearer** and **Farther** work, and stop when you let go | Same place, with the camera off air | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 23 | The Picture page shows the same settings as the camera's own menu | Click the camera's name → Picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 24 | White balance, red and blue change the picture | Picture → Unlock picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 25 | **Set white now** makes something white look white | Fill the picture with white paper first | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 26 | Brightness, iris, shutter and gain change the picture the right way (more is brighter) | Try each brightness mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 27 | A saved look comes back the same | Save this look, change things, then press its name | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 28 | Matching makes two cameras look alike | Point both at the same person, then Match another camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 29 | **Pick something white** takes the tint out of the spot you click | Picture → Unlock picture, with a sheet of paper or a white shirt in view | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 30 | **Fix skin tone** makes a face look natural | Same place, zoomed in on someone under the normal white lights | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| # | Check | How to try it | Marshall CV630-IP | Marshall CV605, CV625 | AViPAS AV-2000 | AViPAS AV-1000 | Canon CR-N | Canon CR-X | Blackmagic |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 21 | **Focus** switches between automatic and by hand, and shows which one it's on | Click the camera's name → Control | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | – |
+| 22 | **Focus now**, **Nearer** and **Farther** work, and stop when you let go | Same place, with the camera off air | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 23 | The Picture page shows the same settings as the camera's own menu | Click the camera's name → Picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 24 | White balance, red and blue change the picture | Picture → Unlock picture | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 25 | **Set white now** makes something white look white | Fill the picture with white paper first | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 26 | Brightness, iris, shutter and gain change the picture the right way (more is brighter) | Try each brightness mode | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 27 | A saved look comes back the same | Save this look, change things, then press its name | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 28 | Matching makes two cameras look alike | Point both at the same person, then Match another camera | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 29 | **Pick something white** takes the tint out of the spot you click | Picture → Unlock picture, with a sheet of paper or a white shirt in view | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 30 | **Fix skin tone** makes a face look natural | Same place, zoomed in on someone under the normal white lights | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 31 | Warmth and tint change the picture the right way (higher warmth is warmer) | Blackmagic only: Picture → Unlock picture | – | – | – | – | – | – | ⬜ |
 
 Spotter only shows the settings a camera says it has. On a Marshall, color strength needs the image mode set to Custom in the
 camera's own menu. AViPAS doesn't publish its iris and shutter tables, so those show as plain numbers.
+A Blackmagic camera sends Spotter no picture, so 28 to 30 only work if a streaming box sends its picture over RTSP and you
+type that address in. Focus and zoom need a lens with motors.
 
 ¹ Followed people at a real church, but was easily distracted by others as they arrived for a service. Following was changed
 in 0.11 to fix that; nobody has reported on it since.

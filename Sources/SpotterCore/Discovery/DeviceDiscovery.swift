@@ -71,8 +71,12 @@ public struct DeviceScanner: Sendable {
     let hyperDeck: HyperDeckProber?
     /// Asks each address whether it's a Web Presenter or Streaming Encoder (nil: don't ask).
     let encoder: EncoderProber?
-    public init(prober: PortProber, detector: CameraDetector? = nil, atem: AtemProber? = nil, hyperDeck: HyperDeckProber? = nil, encoder: EncoderProber? = nil) {
+    /// Asks each address whether it's a Blackmagic camera (nil: don't ask). They serve no video to knock on.
+    let blackmagicCamera: BlackmagicCameraProber?
+    public init(prober: PortProber, detector: CameraDetector? = nil, atem: AtemProber? = nil, hyperDeck: HyperDeckProber? = nil, encoder: EncoderProber? = nil,
+                blackmagicCamera: BlackmagicCameraProber? = nil) {
         self.prober = prober; self.detector = detector; self.atem = atem; self.hyperDeck = hyperDeck; self.encoder = encoder
+        self.blackmagicCamera = blackmagicCamera
     }
 
     /// Knocks on every host's camera and switcher ports (bounded so it never floods the network)
@@ -132,9 +136,14 @@ public struct DeviceScanner: Sendable {
             }
             return found
         }
-        var decks: [String: String] = [:], encoders: [String: String] = [:]
+        var decks: [String: String] = [:], encoders: [String: String] = [:], blackmagics: [String: String] = [:]
+        // Most addresses have nothing at them, so ask alongside the recorders instead of after them.
+        async let cameras = models { [blackmagicCamera] host in
+            await blackmagicCamera?.isBlackmagicCamera(host: host, timeoutMs: timeoutMs) == true ? "Blackmagic camera" : nil
+        }
         if let hyperDeck { decks = await models { await hyperDeck.hyperDeck(host: $0, timeoutMs: timeoutMs) } }
         if let encoder { encoders = await models { await encoder.encoder(host: $0, timeoutMs: timeoutMs) } }
+        blackmagics = await cameras
 
         // Only Marshalls use their own video port; the usual one could be any make.
         var makes: [String: CameraMake] = [:]
@@ -150,7 +159,11 @@ public struct DeviceScanner: Sendable {
 
         var devices: [FoundDevice] = []
         for h in hosts.sorted(by: Self.byAddress) {
-            if let ports = cameraHits[h], let best = Self.cameraPorts.first(where: { ports.contains($0) }) {
+            if let name = blackmagics[h] {
+                devices.append(FoundDevice(kind: .camera, host: h, name: "\(name) at \(h)",
+                                           detail: "color, brightness and focus; it doesn't turn",
+                                           viscaPort: CameraMake.blackmagic.controlPort, make: .blackmagic))
+            } else if let ports = cameraHits[h], let best = Self.cameraPorts.first(where: { ports.contains($0) }) {
                 let make = makes[h]
                 let brand = make.flatMap { $0 == .marshall ? nil : $0.shortName + " camera" }
                 devices.append(FoundDevice(kind: .camera, host: h, name: "\(brand ?? "Camera") at \(h)",

@@ -35,7 +35,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.23.0
+      placeholder: for example 0.24.0
     validations:
       required: true
   - type: checkboxes
