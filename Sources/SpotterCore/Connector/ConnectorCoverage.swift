@@ -43,6 +43,8 @@ public enum ConnectorCoverage {
         "RecordingConfig.atemRecords": .tool("change_recording"),
         "RecordingConfig.atemStreams": .tool("change_recording"),
         "RecordingConfig.lowDiskMinutes": .tool("change_recording"),
+        "RecordingConfig.warnsWhenSilent": .tool("change_recording"),
+        "RecordingConfig.silentSeconds": .tool("change_recording"),
         "HyperDeckConfig.id": .internalOnly,
         "HyperDeckConfig.name": .tool("change_recording"),
         "HyperDeckConfig.host": .tool("change_recording"),

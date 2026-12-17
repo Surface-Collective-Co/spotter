@@ -13,15 +13,16 @@ struct RecordingBar: View {
     }
 
     var body: some View {
-        if !model.recorders.isEmpty || model.stream != nil {
+        let hasButtons = !model.recorders.isEmpty || model.stream != nil
+        if hasButtons || !model.recordingWarnings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
+                if hasButtons { HStack(spacing: 10) {
                     if !model.recorders.isEmpty { recording.disabled(model.recordingBusy) }
                     if let s = model.stream {
                         if !model.recorders.isEmpty { Divider().frame(height: 18) }
                         streaming(s).disabled(model.streamBusy)
                     }
-                }
+                } }
                 ForEach(model.recordingWarnings) { w in
                     HStack(spacing: 8) {
                         Label(w.text, systemImage: "exclamationmark.triangle.fill")

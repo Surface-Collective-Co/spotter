@@ -140,7 +140,11 @@ final class AppModel {
     /// How long it's been going, if Spotter saw it start.
     var recordingSeconds: Int?
     var streamSeconds: Int?
+    var soundStatus: SoundStatus?
     @ObservationIgnored var recordingWatch = RecordingWatch()
+    @ObservationIgnored var soundWatch = SoundWatch()
+    /// Which ATEM was asked for its sound levels, and whether they're wanted.
+    @ObservationIgnored var soundAsked: (of: AtemClient, on: Bool)?
     @ObservationIgnored var decks: [UUID: HyperDeckClient] = [:]
     @ObservationIgnored var firstPress: (what: String, at: Double)?
 

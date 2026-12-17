@@ -335,6 +335,10 @@ public enum ConnectorEdits {
         if let v = try ranged(a, "warn_when_minutes_left", RecordingConfig.lowDiskRange, "warn_when_minutes_left") {
             n.lowDiskMinutes = v; said.append("warns under \(v) minutes of disk")
         }
+        if let v = try flag(a, "warn_when_silent") { n.warnsWhenSilent = v; said.append(v ? "warns when there's no sound" : "doesn't warn about silence") }
+        if let v = try ranged(a, "silent_seconds", RecordingConfig.silentRange, "silent_seconds") {
+            n.silentSeconds = v; said.append("silence counts after \(v) seconds")
+        }
         c = n
         return said
     }

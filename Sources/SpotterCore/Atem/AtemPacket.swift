@@ -136,6 +136,8 @@ extension AtemCommand {
     static func runMacro(_ index: Int) -> AtemCommand { .init("MAct", be(index) + [0, 0]) }
     static func record(_ on: Bool) -> AtemCommand { .init("RcTM", [on ? 1 : 0, 0, 0, 0]) }
     static func stream(_ on: Bool) -> AtemCommand { .init("StrR", [on ? 1 : 0, 0, 0, 0]) }
+    /// Asks for sound levels many times a second, or no more of them.
+    static func soundLevels(_ on: Bool) -> AtemCommand { .init("SFLN", [on ? 1 : 0, 0, 0, 0]) }
     static func output(_ bus: Int, source: Int) -> AtemCommand { .init("CAuS", [1, UInt8(bus)] + be(source)) }
 
     static func be(_ v: Int) -> [UInt8] { [UInt8(v >> 8 & 0xff), UInt8(v & 0xff)] }

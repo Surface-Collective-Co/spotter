@@ -1,6 +1,12 @@
 import Foundation
 import SpotterCore
 
+/// What Spotter hears on the ATEM, in words.
+struct SoundStatus: Equatable {
+    var words: String
+    var isFine: Bool
+}
+
 /// Recording the service and going live. People press the buttons; Spotter never starts or stops
 /// anything by itself. It watches, and says when something isn't right (`RecordingWatch`).
 extension AppModel {
@@ -64,7 +70,21 @@ extension AppModel {
         events.forEach { record($0) }
         if list != recorders { recorders = list }
         if s != stream { stream = s }
-        if recordingWatch.warnings != recordingWarnings { recordingWarnings = recordingWatch.warnings }
+        let wantsSound = settings.recording.warnsWhenSilent
+        if let atem = recordingAtem, soundAsked?.of !== atem || soundAsked?.on != wantsSound {
+            soundAsked = (atem, wantsSound)
+            Task { await atem.listen(wantsSound) }
+        }
+        let goingOut = isRecording || (s?.connected == true && s?.phase == .live)
+        soundWatch.update(.init(sound: atemNow?.sound, goingOut: goingOut, mode: mode, rehearsal: rehearsal,
+                                isBlack: atemNow?.isBlack(me: switcher.me) ?? false, seconds: settings.recording.silentSeconds), now: now)
+            .forEach { record($0) }
+        let words = describeSound(now: now)
+        if words != soundStatus { soundStatus = words }
+        // The sound goes first: it's the one nobody in the room notices.
+        let all = (soundWatch.warning.map { [$0] } ?? []) + recordingWatch.warnings
+        let warnings = all.filter { $0.level == .serious } + all.filter { $0.level == .notice }
+        if warnings != recordingWarnings { recordingWarnings = warnings }
         let since = list.filter { $0.report.connected && $0.report.isRecording }.compactMap { recordingWatch.since($0.id) }.min()
         let seconds = since.map { Int(now - $0) }
         if seconds != recordingSeconds { recordingSeconds = seconds }
@@ -74,8 +94,17 @@ extension AppModel {
 
     func dismiss(_ warning: RecordingWarning) {
         guard let about = warning.about else { return }
-        recordingWatch.dismiss(about)
+        if about == SoundWatch.id { soundWatch.dismiss() } else { recordingWatch.dismiss(about) }
         updateRecording()
+    }
+
+    /// How the ATEM's sound is doing; nil when Spotter isn't listening to one.
+    private func describeSound(now: Double) -> SoundStatus? {
+        guard settings.recording.warnsWhenSilent, let atem = atemNow, atem.connected else { return nil }
+        guard atem.state.tellsSound else { return .init(words: "this ATEM doesn't tell its sound levels", isFine: false) }
+        guard let sound = atem.sound else { return .init(words: "listening…", isFine: false) }
+        guard let heard = sound.heardAt, now - heard < 10 else { return .init(words: "silent", isFine: false) }
+        return .init(words: "there's sound", isFine: true)
     }
 
     /// How one recorder is doing, e.g. "recording, 3 h 10 min left".
@@ -194,7 +223,7 @@ extension AppModel {
     // MARK: - Phones
 
     var companionRecording: CompanionState.Recording? {
-        guard !recorders.isEmpty || stream != nil else { return nil }
+        guard !recorders.isEmpty || stream != nil || !recordingWarnings.isEmpty else { return nil }
         return .init(canRecord: canStartRecording, recording: isRecording, canStream: stream?.canStream == true, live: isStreaming,
                      lines: recorders.map { "\($0.name): \(describe($0.report))" } + (stream.map { ["Live stream: \(describe($0))"] } ?? []),
                      warnings: recordingWarnings.map(\.text), message: recordingMessage)
@@ -245,6 +274,8 @@ extension AppModel {
                  "minutes_left": r.report.secondsLeft.map { $0 / 60 } ?? NSNull()] as [String: Any]
             },
             "stream": stream.map { describe($0) } ?? "not set up",
+            "warn_when_silent": c.warnsWhenSilent, "silent_seconds": c.silentSeconds,
+            "atem_sound": soundStatus?.words ?? "not listening",
             "warnings": recordingWarnings.map(\.text),
             "last_problem": recordingMessage ?? NSNull(),
         ]

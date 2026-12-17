@@ -14,6 +14,7 @@ public struct HyperDeckConfig: Codable, Identifiable, Hashable, Sendable {
 /// Recording the service, and going live. People press the buttons; Spotter watches and warns.
 public struct RecordingConfig: Codable, Hashable, Sendable {
     public static let lowDiskRange = 5...120
+    public static let silentRange = 10...120
     public var hyperDecks: [HyperDeckConfig]
     /// Record on the ATEM itself, for models that can.
     public var atemRecords: Bool
@@ -21,10 +22,16 @@ public struct RecordingConfig: Codable, Hashable, Sendable {
     public var atemStreams: Bool
     /// Warn once fewer minutes than this fit on the disks.
     public var lowDiskMinutes: Int
+    /// Warn when the ATEM's sound has been silent for this many seconds.
+    public var warnsWhenSilent: Bool
+    public var silentSeconds: Int
 
-    public init(hyperDecks: [HyperDeckConfig] = [], atemRecords: Bool = false, atemStreams: Bool = false, lowDiskMinutes: Int = 30) {
+    public init(hyperDecks: [HyperDeckConfig] = [], atemRecords: Bool = false, atemStreams: Bool = false, lowDiskMinutes: Int = 30,
+                warnsWhenSilent: Bool = true, silentSeconds: Int = 30) {
         self.hyperDecks = hyperDecks; self.atemRecords = atemRecords; self.atemStreams = atemStreams
         self.lowDiskMinutes = min(max(lowDiskMinutes, Self.lowDiskRange.lowerBound), Self.lowDiskRange.upperBound)
+        self.warnsWhenSilent = warnsWhenSilent
+        self.silentSeconds = min(max(silentSeconds, Self.silentRange.lowerBound), Self.silentRange.upperBound)
     }
 }
 
@@ -40,13 +47,15 @@ extension HyperDeckConfig {
 }
 
 extension RecordingConfig {
-    enum CodingKeys: String, CodingKey { case hyperDecks, atemRecords, atemStreams, lowDiskMinutes }
+    enum CodingKeys: String, CodingKey { case hyperDecks, atemRecords, atemStreams, lowDiskMinutes, warnsWhenSilent, silentSeconds }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(hyperDecks: (try? c.decodeIfPresent([HyperDeckConfig].self, forKey: .hyperDecks)) ?? [],
                   atemRecords: (try? c.decodeIfPresent(Bool.self, forKey: .atemRecords)) ?? false,
                   atemStreams: (try? c.decodeIfPresent(Bool.self, forKey: .atemStreams)) ?? false,
-                  lowDiskMinutes: (try? c.decodeIfPresent(Int.self, forKey: .lowDiskMinutes)) ?? 30)
+                  lowDiskMinutes: (try? c.decodeIfPresent(Int.self, forKey: .lowDiskMinutes)) ?? 30,
+                  warnsWhenSilent: (try? c.decodeIfPresent(Bool.self, forKey: .warnsWhenSilent)) ?? true,
+                  silentSeconds: (try? c.decodeIfPresent(Int.self, forKey: .silentSeconds)) ?? 30)
     }
 }
 

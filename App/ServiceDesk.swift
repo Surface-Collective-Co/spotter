@@ -62,7 +62,7 @@ struct ServiceDesk: View {
                     }
                 }
             }
-            if !model.recorders.isEmpty || model.stream != nil {
+            if !model.recorders.isEmpty || model.stream != nil || model.soundStatus != nil {
                 Section("Recording") {
                     ForEach(model.recorders, id: \.id) { r in
                         let ready = r.report.connected && r.report.fault == nil
@@ -70,6 +70,10 @@ struct ServiceDesk: View {
                             .foregroundStyle(ready ? Palette.preview : Palette.accent)
                     }
                     if let s = model.stream { Text("Live stream: \(model.describe(s))") }
+                    if let s = model.soundStatus {
+                        Label("Sound from the ATEM: \(s.words)", systemImage: s.isFine ? "checkmark.circle.fill" : "exclamationmark.triangle")
+                            .foregroundStyle(s.isFine ? Palette.preview : Palette.accent)
+                    }
                 }
             }
             Section("Recovery wide shots") {
