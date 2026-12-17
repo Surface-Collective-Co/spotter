@@ -34,7 +34,7 @@ extension AppModel {
                 let now = Date().timeIntervalSince1970
                 let picture = now - lastPicture >= 15
                 if picture { lastPicture = now }
-                for camera in self.settings.cameras {
+                for camera in self.settings.cameras where camera.turns {
                     // A camera the survey is steering isn't showing where people point it.
                     guard let op = self.operators[camera.id], self.surveyJobs[camera.id] == nil else { continue }
                     // Asking where a camera points doesn't move it.
@@ -54,7 +54,7 @@ extension AppModel {
 
     /// Offers the places each camera stayed on, then has Claude name them if it can.
     func findPlaces() {
-        let found = settings.cameras.flatMap { roomLog.proposals(for: $0) }
+        let found = settings.cameras.filter(\.turns).flatMap { roomLog.proposals(for: $0) }
         placeProposals = found
         guard !found.isEmpty else {
             roomStatus = "No places yet. Leave learning on while the cameras are used (a service or a rehearsal), then look again."

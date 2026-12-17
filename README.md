@@ -43,6 +43,7 @@ one-tap control of the switcher.
 | Marshall CV605 and CV625 cameras | Not yet |
 | AViPAS AV-1000 and AV-2000 cameras | Not yet |
 | Canon CR-N and CR-X cameras | Not yet |
+| Blackmagic studio, broadcast and cinema cameras: color, brightness and focus only, since they don't turn | Not yet |
 | Other cameras with VISCA over IP and RTSP video | Not yet, but should work |
 | Ross Carbonite switchers | One check confirmed, the rest still open |
 | Blackmagic ATEM switchers, with their own recorder and stream | Not yet |

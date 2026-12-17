@@ -125,7 +125,9 @@ public final class CameraOperator: @unchecked Sendable {
         let now = Self.now()
         let (frame, tracks, st, pos, p, locked, shotMove, frozen, confirmed, manual, recent) = lock.withLock {
             let fresh = hasFreshVideo(at: now)
-            return (fresh ? latestFrame : nil, fresh ? tracker.tracks : [], status, position, paused,
+            return (fresh ? latestFrame : nil, fresh ? tracker.tracks : [],
+                    // Spotter has no say in where one of these points.
+                    config.turns ? status : OperatorStatus("A person points this one", .idle), position, paused,
                     brain.lockedTargetID, brain.isMovingToShot, !fresh && lastFrameAt != nil, brain.confirmedShotID, now < manualUntil,
                     positionReading.flatMap { now - $0.at < 2.5 ? $0.value : nil })
         }
@@ -247,7 +249,7 @@ public final class CameraOperator: @unchecked Sendable {
                 return
             }
             // We asked for nothing for a while, yet it moved: someone has the joystick.
-            if moved && now - lastActiveAt > 1.5 && config.kind == .network {
+            if moved && now - lastActiveAt > 1.5 && config.kind == .network && config.turns {
                 manualUntil = now + manualHoldSeconds
             }
         }

@@ -12,6 +12,14 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
     case avipas2000
     /// Canon CR-N and CR-X cameras, over Canon's own XC protocol.
     case canon
+    /// Blackmagic studio, broadcast and cinema cameras, over their own web control.
+    case blackmagic
+
+    /// It has motors to turn with. One without is pointed by a person, and Spotter only looks
+    /// after its picture.
+    public var turns: Bool { self != .blackmagic }
+    /// It sends its picture over the network by itself.
+    public var sendsVideo: Bool { self != .blackmagic }
 
     public var label: String {
         switch self {
@@ -19,6 +27,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
         case .avipas: return "AViPAS, AV-1000 models (AV-1080 to AV-1563)"
         case .avipas2000: return "AViPAS, AV-2000 models (AV-2010, AV-2020)"
         case .canon: return "Canon (CR-N and CR-X models)"
+        case .blackmagic: return "Blackmagic (doesn't turn: color, brightness and focus only)"
         }
     }
 
@@ -28,6 +37,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
         case .marshall: return "VISCA"
         case .avipas, .avipas2000: return "AViPAS"
         case .canon: return "Canon"
+        case .blackmagic: return "Blackmagic"
         }
     }
 
@@ -36,7 +46,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
         switch self {
         case .marshall, .avipas2000: return Int(ViscaIP.defaultPort)
         case .avipas: return 1259
-        case .canon: return 80
+        case .canon, .blackmagic: return 80
         }
     }
 
@@ -47,7 +57,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
     public var viscaUnitsPerDegree: Double {
         switch self {
         case .avipas, .avipas2000: return 14.4
-        case .marshall, .canon: return Visca.unitsPerDegree
+        case .marshall, .canon, .blackmagic: return Visca.unitsPerDegree
         }
     }
 
@@ -71,6 +81,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
             return ["rtsp://\(host):554/stream/main", "rtsp://\(host):554/stream/sub"]
         case .canon:
             return ["rtsp://\(host):554/rtpstream/config1", "rtsp://\(host):554/rtpstream/config2"]
+        case .blackmagic: return []
         }
     }
 
@@ -80,7 +91,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
         case .marshall: return [("admin", "9999"), ("admin", "admin")]
         case .avipas: return [("admin", "admin"), ("admin", "123456")]
         case .avipas2000: return [("admin", "admin")]
-        case .canon: return []
+        case .canon, .blackmagic: return []
         }
     }
 
@@ -95,6 +106,8 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
             return "In the camera's own on-screen menu, set the VISCA option to Over IP. Spotter tries AViPAS' usual video addresses and factory login on its own; only type a login if someone changed it."
         case .canon:
             return "Canon cameras have no factory login. On the camera's web page, add a user under System → Security → User Management and allow it camera control and video, then type that name and password here. RTP has to be on under System → Server → RTP."
+        case .blackmagic:
+            return "In Blackmagic Camera Setup, turn on the web media manager under Network Access (not the secure-only choice). These cameras have no motors, so a person points them. They don't send Spotter a picture either. If a streaming box sends this camera's picture over RTSP, type that address under Advanced, and matching and the skin tone graphs work too."
         }
     }
 
@@ -104,6 +117,7 @@ public enum CameraMake: String, Codable, CaseIterable, Sendable {
         case .marshall: return "Marshall's usual is admin"
         case .avipas, .avipas2000: return "AViPAS' usual is admin"
         case .canon: return "the user you added on the camera"
+        case .blackmagic: return "only for a typed video address"
         }
     }
 
@@ -125,6 +139,16 @@ public extension CameraConfig {
         streamURL = ""
     }
 
+    /// A person points this one, so Spotter never steers it.
+    var turns: Bool { kind == .practice || make.turns }
+
+    /// Shots and moves saved before its make was chosen are kept, but nothing may use them on one that doesn't turn.
+    var usableShots: [SavedShot] { turns ? shots : [] }
+    var usableMoves: [SavedMove] { turns ? moves : [] }
+
+    /// Spotter should be getting a picture from it.
+    var expectsVideo: Bool { kind == .practice || make.sendsVideo || !streamURL.isEmpty }
+
     /// Nothing has been aimed or measured with this camera yet, so a guess at its make can still
     /// be corrected without moving anything someone saved.
     var isFresh: Bool { shots.isEmpty && moves.isEmpty && lens == nil && stageZone?.pinned == nil }
@@ -145,6 +169,8 @@ public extension CameraConfig {
                                      user: username.isEmpty ? nil : username, password: password)
             return CanonPTZ(client: client, maxPanSpeed: maxPanSpeed, maxTiltSpeed: maxTiltSpeed,
                             invertPan: invertPan, invertTilt: invertTilt)
+        case .blackmagic:
+            return BlackmagicCamera(client: BlackmagicClient(host: host, port: UInt16(clamping: viscaPort)))
         case .marshall, .avipas, .avipas2000:
             let client = ViscaClient(host: host, port: UInt16(clamping: viscaPort), framing: framing)
             return ViscaPTZ(client: client, maxPanSpeed: UInt8(clamping: maxPanSpeed), maxTiltSpeed: UInt8(clamping: maxTiltSpeed),

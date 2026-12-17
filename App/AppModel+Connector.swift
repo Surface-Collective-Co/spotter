@@ -15,6 +15,10 @@ extension AppModel {
             return .error("There's no camera called “\(String(describing: a["camera"] ?? ""))”. Cameras: "
                           + settings.cameras.enumerated().map { "\($0.offset + 1). \($0.element.name)" }.joined(separator: ", "))
         }
+        if !cam.turns, !["look_through_camera", "aim_camera", "get_camera_picture", "change_camera_picture", "focus_camera", "camera_looks", "match_cameras",
+                        "change_camera", "remove_camera", "check_camera", "delete_shot", "delete_move"].contains(name) {
+            return .error(Self.cantTurn(cam))
+        }
         switch name {
         case "look_through_camera": return await look(cam)
         case "aim_camera": return await aim(cam, a)
@@ -75,6 +79,10 @@ extension AppModel {
         }
     }
 
+    private static func cantTurn(_ cam: CameraConfig) -> String {
+        "\(cam.name) has no motors: a person points it. Spotter can change its color, brightness and focus, and its zoom (aim_camera with only zoom_percent) if the lens has a motor."
+    }
+
     // MARK: Safety
 
     func refusal(_ cam: CameraConfig) -> String? {
@@ -111,8 +119,15 @@ extension AppModel {
         let pan = (a["pan_by_degrees"] as? NSNumber)?.doubleValue
         let tilt = (a["tilt_by_degrees"] as? NSNumber)?.doubleValue
         let zoom = (a["zoom_percent"] as? NSNumber)?.doubleValue
+        if !cam.turns, pan != nil || tilt != nil { return .error(Self.cantTurn(cam)) }
         guard pan != nil || tilt != nil || zoom != nil else { return .error("Say how to turn (pan_by_degrees, tilt_by_degrees) or zoom (zoom_percent).") }
         guard let now = await stillPosition(cam.id) else { return .error("\(cam.name) isn't answering, so Spotter can't aim it.") }
+        if !cam.turns {
+            let target = CameraUnits.aim(from: now, panBy: nil, tiltBy: nil, zoomTo: zoom)
+            goToFraming(cam.id, target)
+            guard await settle(cam.id, near: target) else { return .error("\(cam.name)'s zoom didn't get there. Its lens may have no zoom motor.") }
+            return .text("\(cam.name) is zoomed to \(CameraUnits.describe(target)["zoom_percent"]!)%.")
+        }
         let target = CameraUnits.aim(from: now, panBy: pan, tiltBy: tilt, zoomTo: zoom)
         goToFraming(cam.id, target)
         let arrived = await settle(cam.id, near: target)
@@ -276,7 +291,7 @@ extension AppModel {
         let cams: [[String: Any]] = settings.cameras.enumerated().map { i, c in
             let snap = snapshots[c.id]
             var out: [String: Any] = [
-                "number": i + 1, "name": c.name, "kind": c.kind == .practice ? "practice camera on this Mac" : "PTZ camera",
+                "number": i + 1, "name": c.name, "kind": c.kind == .practice ? "practice camera on this Mac" : c.turns ? "PTZ camera" : "camera a person points (no motors)",
                 "live_on_screen": snap?.onAir ?? false, "spotter_paused": snap?.paused ?? false,
                 "status": snap?.controlProblem.map { "Camera control: \($0)" } ?? snap?.status.text ?? "not connected",
                 "has_picture": snap?.frame != nil,
@@ -300,12 +315,13 @@ extension AppModel {
                 return (m.rawValue, ["headroom": f.headroom.rawValue, "placement": placementName(f.placement)])
             })
             out["settings"] = cameraSettings(c)
+            if !c.turns { out["a_person_points_it"] = true }
             out["looks"] = c.looks.map(\.name)
             out["focus"] = focusByHand.contains(c.id) ? "by hand (it can go soft when people move)" : "automatic"
             if isOnFactoryPassword(c.id) {
                 out["on_factory_password"] = "Connected with the factory password, still unchanged. Anyone on the network can reach it until the church changes it."
             }
-            if let p = snap?.recentPosition ?? snap?.position { out["pointing"] = CameraUnits.describe(p) }
+            if c.turns, let p = snap?.recentPosition ?? snap?.position { out["pointing"] = CameraUnits.describe(p) }
             if let no = refusal(c) { out["why_claude_cant_move_it"] = no }
             return out
         }
@@ -368,7 +384,7 @@ extension AppModel {
             out["address"] = c.host
             out["camera_make"] = ConnectorEdits.makeName(c.make)
             out["control_port"] = c.viscaPort
-            if c.make != .canon { out["control_style"] = c.framing == .raw ? "bare" : "normal" }
+            if c.make != .canon && c.make != .blackmagic { out["control_style"] = c.framing == .raw ? "bare" : "normal" }
             out["video_address"] = c.streamURL.isEmpty ? "found automatically" : c.streamURL
             out["video_username"] = c.username
         }

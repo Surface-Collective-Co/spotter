@@ -71,7 +71,7 @@ public enum ConnectorEdits {
 
     /// What Claude calls each make of camera.
     static let makes: [(name: String, make: CameraMake)] = [
-        ("marshall", .marshall), ("avipas_1000", .avipas), ("avipas_2000", .avipas2000), ("canon", .canon),
+        ("marshall", .marshall), ("avipas_1000", .avipas), ("avipas_2000", .avipas2000), ("canon", .canon), ("blackmagic", .blackmagic),
     ]
     public static func makeName(_ make: CameraMake) -> String { makes.first { $0.make == make }?.name ?? make.rawValue }
 

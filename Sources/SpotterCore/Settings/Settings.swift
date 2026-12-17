@@ -537,7 +537,7 @@ public struct SpotterSettings: Codable, Equatable, Sendable {
     }
 
     public func job(for mode: ServiceMode, camera: CameraConfig) -> CameraJob {
-        if mode == .manual { return .stayPut }
+        if mode == .manual || !camera.turns { return .stayPut }
         if let j = jobs[mode.rawValue]?[camera.id.uuidString] { return InvitationPrivacy.adjusted(j, for: mode) }
         let index = cameras.firstIndex(of: camera) ?? 0
         return InvitationPrivacy.adjusted(Self.defaultJob(mode: mode, cameraIndex: index), for: mode)

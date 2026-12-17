@@ -162,13 +162,15 @@ public struct CompanionState: Codable, Equatable, Sendable {
         public var job: String
         public var follows: Bool
         public var practice: Bool
+        /// It has motors to steer. false = a person points it.
+        public var turns: Bool
         public var shots: [Item]
         public var moves: [Item]
         public init(id: String, name: String, onAir: Bool, paused: Bool, hasVideo: Bool, status: String, tone: String,
-                    job: String, follows: Bool, practice: Bool, shots: [Item], moves: [Item]) {
+                    job: String, follows: Bool, practice: Bool, turns: Bool = true, shots: [Item], moves: [Item]) {
             self.id = id; self.name = name; self.onAir = onAir; self.paused = paused; self.hasVideo = hasVideo
             self.status = status; self.tone = tone; self.job = job; self.follows = follows; self.practice = practice
-            self.shots = shots; self.moves = moves
+            self.turns = turns; self.shots = shots; self.moves = moves
         }
     }
     public struct Source: Codable, Equatable, Sendable {

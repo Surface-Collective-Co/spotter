@@ -368,11 +368,12 @@ public enum PhonePage {
         card.pic.classList.toggle("live", c.onAir);
         card.none.classList.toggle("hidden", c.hasVideo && !!card.url);
         card.none.textContent = c.hasVideo ? "Loading picture…" : "No picture";
-        card.status.textContent = c.status + (c.job && !c.paused ? " · " + c.job : "");
+        card.status.textContent = c.status + (c.job && !c.paused && c.turns ? " · " + c.job : "");
         card.status.className = "status " + c.tone;
         card.pauseBtn.textContent = c.paused ? "Let Spotter drive" : "Pause";
         card.pauseBtn.classList.toggle("on", c.paused);
         card.otherBtn.classList.toggle("hidden", !c.follows || c.paused);
+        for (const b of [card.pauseBtn, card.steerBtn]) b.classList.toggle("hidden", !c.turns);
         fillChips(card.shots, card.shotsLabel, c.shots, (x) => act({ action: "goToShot", camera: c.id, shot: x.id }));
         fillChips(card.moves, card.movesLabel, c.moves, (x) => act(x.active ? { action: "stop", camera: c.id } : { action: "playMove", camera: c.id, move: x.id }));
       }

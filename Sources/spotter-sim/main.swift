@@ -27,6 +27,9 @@ import SpotterCore
 //   spotter-sim encoder --port 9977
 //       A pretend Blackmagic Web Presenter that streams nowhere. --ignores-start, and after so many seconds
 //       --panel-ends, --stream-drops, --stream-back or --slow-internet.
+//   spotter-sim blackmagic --port 8081
+//       A pretend Blackmagic studio camera: color, brightness and focus, and no picture. --cinema, --older,
+//       --manual-lens, --off (its web media manager).
 //   spotter-sim watch    --rtsp URL --visca-port N [--seconds 20]
 //       Runs Spotter's own follow logic headless against a camera and prints how well it framed.
 //   spotter-sim detect   image.jpg
@@ -57,6 +60,7 @@ case "switcher": runSwitcher()
 case "atem": runAtem()
 case "hyperdeck": runHyperDeck()
 case "encoder": runEncoder()
+case "blackmagic": runBlackmagicCamera()
 case "watch": runWatch()
 case "detect": runDetect()
 case "play-move": runPlayMove()
@@ -66,7 +70,7 @@ case "survey-find": await runSurveyFind()
 case "feed-check": runFeedCheck()
 case "feed-input": runFeedInput()
 default:
-    print("usage: spotter-sim camera|switcher|atem|hyperdeck|encoder|watch|detect … (see the top of main.swift)")
+    print("usage: spotter-sim camera|switcher|atem|hyperdeck|encoder|blackmagic|watch|detect … (see the top of main.swift)")
     exit(2)
 }
 

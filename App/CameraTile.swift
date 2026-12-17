@@ -56,7 +56,7 @@ struct CameraTile: View {
                 else if next { CameraBadge("NEXT", Palette.preview) }
                 else if suggested { CameraBadge("SUGGESTED", Palette.accent, textColor: .black) }
                 Spacer(minLength: 4)
-                Text(camera.label(for: job)).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(camera.turns ? camera.label(for: job) : "Pointed by hand").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                 Button {
                     showGuides.toggle()
                 } label: {
@@ -65,7 +65,7 @@ struct CameraTile: View {
                 .buttonStyle(.borderless)
                 .foregroundStyle(showGuides ? Palette.accent : Palette.muted)
                 .help("Show or hide framing guides")
-                if model.focusByHand.contains(camera.id) {
+                if model.focusByHand.contains(camera.id), camera.turns {
                     Button(action: open) { Label("Manual focus", systemImage: "scope").font(.caption) }
                         .buttonStyle(.borderless)
                         .foregroundStyle(Palette.accent)
@@ -83,7 +83,9 @@ struct CameraTile: View {
                     .strokeBorder(snap?.onAir == true ? Palette.onAir : Color.white.opacity(0.08), lineWidth: snap?.onAir == true ? 4 : 1))
             CameraStatusLine(snap: snap)
                 .frame(height: 34, alignment: .top)
-            controls(snap, job: job)
+            Group {
+                if camera.turns { controls(snap, job: job) } else { Button("Color, brightness and focus", action: open) }
+            }
                 .frame(height: 24)
         }
         .padding(12)
@@ -203,6 +205,7 @@ struct NoPicture: View {
 
     private var why: String {
         if camera.kind == .network && camera.host.isEmpty { return "Add this camera's address in Setup." }
+        if !camera.expectsVideo { return "A person points this camera, and it doesn't send Spotter a picture." }
         if camera.kind == .network && camera.streamURL.isEmpty {
             return model.findResults[camera.id] ?? "Looking for this camera's video…"
         }

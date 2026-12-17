@@ -83,6 +83,8 @@ public enum ConnectorCoverage {
         "PictureSettings.whiteBalance": .tool("change_camera_picture"),
         "PictureSettings.exposure": .tool("change_camera_picture"),
         "PictureSettings.backlight": .tool("change_camera_picture"),
+        "PictureSettings.warmth": .tool("change_camera_picture"),
+        "PictureSettings.tint": .tool("change_camera_picture"),
         "PictureSettings.red": .tool("change_camera_picture"),
         "PictureSettings.blue": .tool("change_camera_picture"),
         "PictureSettings.colorStrength": .tool("change_camera_picture"),

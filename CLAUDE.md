@@ -2,12 +2,13 @@
 
 Native macOS app (SwiftUI, macOS 14+) that operates PTZ cameras (Marshall and AViPAS
 over VISCA, Canon over its XC protocol)
-and a Ross Carbonite or Blackmagic ATEM switcher for church services. Words people read in the app are plain language
+and a Ross Carbonite or Blackmagic ATEM switcher for church services. It also looks after the color, brightness and
+focus of Blackmagic cameras, which don't turn. Words people read in the app are plain language
 for church volunteers.
 
 ## Layout
 - `Sources/SpotterCore`: everything testable. VISCA over IP (`Visca/`), camera makes
-  and the Canon driver (`Cameras/`), what any switcher can be asked (`Switcher/`), RossTalk + TSL tally
+  and the Canon and Blackmagic drivers (`Cameras/`), what any switcher can be asked (`Switcher/`), RossTalk + TSL tally
   (`Ross/`), ATEM protocol, state and connection (`Atem/`), HyperDecks, Web Presenter and recording warnings (`Recording/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
   (`Director/`), settings (`Settings/`), practice camera + pretend cameras, ATEM, HyperDeck and Web Presenter (`Practice/`),

@@ -49,8 +49,10 @@ enum ViscaPicture {
     static let whiteBalances: [(WhiteBalance, UInt8)] = [(.auto, 0), (.indoor, 1), (.outdoor, 2), (.setOnce, 3), (.tracking, 4), (.manual, 5)]
     static let exposures: [(ExposureMode, UInt8)] = [(.auto, 0x00), (.irisFirst, 0x0B), (.shutterFirst, 0x0A), (.manual, 0x03)]
 
-    static func code(for v: PictureValue) -> Code {
+    /// Nil for what VISCA cameras don't have.
+    static func code(for v: PictureValue) -> Code? {
         switch v {
+        case .warmth, .tint: return nil
         case .red: return .red
         case .blue: return .blue
         case .colorStrength: return .saturation
@@ -75,6 +77,7 @@ enum ViscaPicture {
     static func scale(_ v: PictureValue, _ make: CameraMake) -> PictureScale {
         let avipas = make != .marshall
         switch v {
+        case .warmth, .tint: return PictureScale([])  // these have red and blue instead
         case .red, .blue: return PictureScale(0...(avipas ? 255 : 128), step: avipas ? 2 : 1)
         case .colorStrength: return PictureScale(0...(avipas ? 14 : 15))
         case .brightness: return signed(0...(make == .avipas2000 ? 6 : 10))
@@ -177,9 +180,10 @@ extension ViscaPTZ: PictureControlling {
         case .backlight(let on):
             try await tell(ViscaPicture.set(mode: .backlight, on ? 0x02 : 0x03))
         case .value(let v, let n):
+            guard let code = ViscaPicture.code(for: v) else { throw PictureError.notOffered(v.title.lowercased()) }
             let scale = ViscaPicture.scale(v, make)
             if v == .brightness { try await tell(ViscaPicture.set(mode: .compensationOn, 0x02)) }
-            try await tell(ViscaPicture.set(number: ViscaPicture.code(for: v), scale.value(at: scale.index(of: n))))
+            try await tell(ViscaPicture.set(number: code, scale.value(at: scale.index(of: n))))
         }
     }
 

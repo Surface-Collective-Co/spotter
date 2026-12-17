@@ -350,7 +350,8 @@ final class AppModel {
             if rehearsal { eligible = true }
             else if case .follow = job { eligible = snap.status.targetID != nil }
             else { eligible = true }
-            let ready = eligible && !snap.paused && snap.controlProblem == nil
+            // Nobody told Spotter what a hand-pointed one shows, so it never picks it. It still has to know it's live.
+            let ready = eligible && c.turns && !snap.paused && snap.controlProblem == nil
                 && snap.status.tone != .problem && snap.status.tone != .waiting
             let privacy = InvitationPrivacy.concern(mode: settings.mode, job: job, shots: c.shots, moves: c.moves,
                                                     position: snap.recentPosition ?? snap.position)
@@ -428,6 +429,7 @@ final class AppModel {
             if let prep { job = .holdShot(prep.shotID) }
             if let move = cueMove, move.cameraID == camera.id { job = .move(move.moveID, start: .whenLive) }
             if let played = playingMoves[camera.id] { job = .move(played, start: .rightAway) }
+            if !camera.turns { job = .stayPut }
             // The room survey steers the cameras it is surveying itself.
             if let surveying = surveyJobs[camera.id] { job = surveying }
             if rehearsal && camera.kind == .network { job = .stayPut }
@@ -550,7 +552,7 @@ final class AppModel {
     }
 
     func saveShot(_ id: UUID, name: String) async -> Bool {
-        guard let op = operators[id], let p = await op.freshPosition(), var c = camera(id) else { return false }
+        guard let op = operators[id], let p = await op.freshPosition(), var c = camera(id), c.turns else { return false }
         c.shots.append(SavedShot(name: name.isEmpty ? "Shot \(c.shots.count + 1)" : name, position: p))
         updateCamera(c, restart: false)
         return true
@@ -565,6 +567,11 @@ final class AppModel {
     }
 
     func goToShot(_ id: UUID, shot: SavedShot) {
+        guard camera(id)?.turns == true else { return }
+        goToFraming(id, shot.position)
+    }
+
+    func goToFraming(_ id: UUID, _ position: PTZPosition) {
         guard !rehearsal || camera(id)?.kind == .practice, let op = operators[id] else { return }
         if playingMoves.removeValue(forKey: id) != nil { applyMode() }
         let wasStill = op.snapshot().paused
@@ -574,7 +581,7 @@ final class AppModel {
             // Pausing a moving camera makes its next steering step send a stop. Let that go
             // out first, or it cancels this glide partway.
             if !wasStill { try? await Task.sleep(nanoseconds: 250_000_000) }
-            await op.ptz.move(to: shot.position, speed: 0.5)
+            await op.ptz.move(to: position, speed: 0.5)
         }
     }
 
@@ -597,7 +604,7 @@ final class AppModel {
     /// Play a move now (main screen, Stream Deck, or Try it). It plays smoothly from wherever the
     /// camera is if it's live; off air it first goes to the start. "Let Spotter drive" ends it.
     func playMove(_ id: UUID, move: SavedMove) {
-        guard !rehearsal || camera(id)?.kind == .practice, operators[id] != nil else { return }
+        guard !rehearsal || camera(id)?.kind == .practice, operators[id] != nil, camera(id)?.turns == true else { return }
         playingMoves[id] = move.id
         applyMode()
         operators[id]?.setPaused(false)
@@ -611,7 +618,7 @@ final class AppModel {
 
     /// New move starting and ending at the camera's current view; set the end next.
     func addMove(_ id: UUID, name: String) async -> SavedMove? {
-        guard let op = operators[id], let p = await op.freshPosition(), var c = camera(id) else { return nil }
+        guard let op = operators[id], let p = await op.freshPosition(), var c = camera(id), c.turns else { return nil }
         let move = SavedMove(name: name.isEmpty ? "Move \(c.moves.count + 1)" : name, start: p, end: p)
         c.moves.append(move)
         updateCamera(c, restart: false)
@@ -641,10 +648,6 @@ final class AppModel {
         playingMoves = playingMoves.filter { $0.value != move.id }
         updateCamera(c, restart: false)
         applyMode()
-    }
-
-    func goToFraming(_ id: UUID, _ position: PTZPosition) {
-        goToShot(id, shot: SavedShot(name: "", position: position))
     }
 
     /// Shortest and longest this move can take on this camera.
@@ -683,10 +686,13 @@ final class AppModel {
         findStream(for: id, makeIsChosen: true)
     }
 
+    static let noVideo = "Blackmagic cameras don't send Spotter a picture. Color, brightness and focus work without one."
+
     /// Looks for the camera's video address and login, trying its make's usual ones. A camera
     /// nobody has set up yet is first asked what make it is, unless someone just chose one.
     func findStream(for id: UUID, makeIsChosen: Bool = false) {
         guard let c = camera(id), !c.host.isEmpty, !findingStream.contains(id) else { return }
+        guard c.make.sendsVideo else { findResults[id] = Self.noVideo; return }
         findingStream.insert(id)
         findResults[id] = "Looking for the video…"
         let pw = password(for: id)
@@ -695,6 +701,14 @@ final class AppModel {
             let canGuess = !makeIsChosen && c.make == .marshall && c.isFresh
                 && c.viscaPort == c.make.controlPort && c.framing == c.make.framing
             if canGuess, let told = await CameraDetector().make(of: c.host) { make = told }
+            if !make.sendsVideo {
+                findingStream.remove(id)
+                guard var cam = camera(id), cam.host == c.host, cam.make == c.make, cam.streamURL.isEmpty else { return }
+                cam.use(make)
+                findResults[id] = "This is a \(make.shortName) camera. " + Self.noVideo
+                updateCamera(cam, restart: true)
+                return
+            }
             let result = await StreamFinder.find(host: c.host, make: make, user: c.username.isEmpty ? nil : c.username,
                                                  password: c.username.isEmpty ? nil : pw)
             findingStream.remove(id)
@@ -743,7 +757,7 @@ final class AppModel {
         scanningNetwork = true
         lastScanRange = range
         lastScanNote = "Looking through \(hosts.count) addresses on your network…"
-        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber(), hyperDeck: NWHyperDeckProber(), encoder: NWEncoderProber()).scan(hosts: hosts)
+        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber(), hyperDeck: NWHyperDeckProber(), encoder: NWEncoderProber(), blackmagicCamera: HTTPBlackmagicCameraProber()).scan(hosts: hosts)
         scanningNetwork = false
         discoveredDevices = found
         let fresh = found.filter { !alreadyAdded($0) }.count
@@ -773,7 +787,7 @@ final class AppModel {
             startOperator(cam)
             applyMode()
             findStream(for: cam.id)   // tries the factory logins; flags a factory password if that's what works
-            return "Added \(cam.name) at \(d.host) and looking for its video and login now."
+            return "Added \(cam.name) at \(d.host)" + (cam.make.sendsVideo ? " and looking for its video and login now." : ". It's a \(cam.make.shortName) camera: a person points it, and Spotter looks after its color, brightness and focus.")
         case .switcher:
             var s = settings.switcher
             s.use(d.switcherMake ?? .ross)
@@ -814,7 +828,10 @@ final class AppModel {
         }
         do {
             let p = try await c.makePTZ(password: password(for: id)).readPosition()
+            guard c.turns else { return "Control works. Spotter can change this camera's color, brightness and focus." }
             return "Control works. The camera is at pan \(p.pan), tilt \(p.tilt), zoom \(p.zoom)."
+        } catch let e as BlackmagicError {
+            return e == .noAnswer ? "No answer from the camera. Check the address, and that its web media manager is on (port \(c.viscaPort))." : e.localizedDescription
         } catch let e as CanonError {
             guard e == .noAnswer else { return e.localizedDescription }
             return "No answer from the camera. Check the address, and that its web page opens (port \(c.viscaPort))."
@@ -967,6 +984,10 @@ final class AppModel {
     func takeWarning(for source: String) -> String? {
         guard !isOnProgram(source), let input = RossTalk.inputNumber(source),
               let camera = settings.cameras.first(where: { $0.switcherInput == input }) else { return nil }
+        if !camera.turns {
+            // A person points it, so only they know what it shows.
+            return settings.mode == .invitation ? "It's the invitation, and a person points \(camera.name). Make sure it isn't showing the congregation." : nil
+        }
         if let concern = InvitationPrivacy.concern(mode: settings.mode, job: settings.job(for: settings.mode, camera: camera),
                                                    shots: camera.shots, moves: camera.moves,
                                                    position: snapshots[camera.id]?.recentPosition ?? snapshots[camera.id]?.position) {
@@ -1216,14 +1237,14 @@ final class AppModel {
             return (true, "{\"ok\":true}")
         case .recallShot(let camKey, let shotKey):
             guard let cam = findCamera(matching: camKey),
-                  let shot = cam.shots.first(where: { $0.name.caseInsensitiveCompare(shotKey) == .orderedSame }) else {
+                  let shot = cam.usableShots.first(where: { $0.name.caseInsensitiveCompare(shotKey) == .orderedSame }) else {
                 return (false, "{\"ok\":false,\"error\":\"shot not found\"}")
             }
             goToShot(cam.id, shot: shot)
             return (true, "{\"ok\":true}")
         case .playMove(let camKey, let moveKey):
             guard let cam = findCamera(matching: camKey),
-                  let move = cam.moves.first(where: { $0.name.caseInsensitiveCompare(moveKey) == .orderedSame }) else {
+                  let move = cam.usableMoves.first(where: { $0.name.caseInsensitiveCompare(moveKey) == .orderedSame }) else {
                 return (false, "{\"ok\":false,\"error\":\"move not found\"}")
             }
             playMove(cam.id, move: move)
@@ -1516,13 +1537,13 @@ final class AppModel {
 
     var shotChoices: [(ref: ShotReference, name: String)] {
         settings.cameras.flatMap { camera in
-            camera.shots.map { (ShotReference(cameraID: camera.id, shotID: $0.id), camera.name + " · " + $0.name) }
+            camera.usableShots.map { (ShotReference(cameraID: camera.id, shotID: $0.id), camera.name + " · " + $0.name) }
         }
     }
 
     var moveChoices: [(ref: MoveReference, name: String)] {
         settings.cameras.flatMap { camera in
-            camera.moves.map { (MoveReference(cameraID: camera.id, moveID: $0.id), camera.name + " · " + $0.name) }
+            camera.usableMoves.map { (MoveReference(cameraID: camera.id, moveID: $0.id), camera.name + " · " + $0.name) }
         }
     }
 
@@ -1615,7 +1636,7 @@ final class AppModel {
               let snap = snapshots[camera.id], !snap.paused, !snap.manualControl, !snap.onAir,
               snap.frame != nil, snap.recentPosition != nil, snap.controlProblem == nil,
               programCameraCount == 1, !tally.isOnProgram(input: input),
-              camera.shots.contains(where: { $0.id == shot.shotID }) else { return false }
+              camera.usableShots.contains(where: { $0.id == shot.shotID }) else { return false }
         return true
     }
 
@@ -1638,7 +1659,7 @@ final class AppModel {
         let affected = settings.cameras.filter { camera in
             guard let input = camera.switcherInput, lastProgramInputs.contains(input),
                   let snap = current[camera.id] else { return false }
-            if staleTally || snap.frame == nil { return true }
+            if staleTally || snap.frame == nil && camera.expectsVideo { return true }
             if case .follow = job(mode: mode, camera: camera) { return snap.status.targetID == nil }
             return false
         }
@@ -1650,7 +1671,7 @@ final class AppModel {
         // lower third keyed over the camera, or both cameras during a mix.
         let unknown = lastReceivedTally && !tallyIsReceiving
         let inputs = unknown ? settings.cameras.compactMap(\.switcherInput) : affected.filter {
-            current[$0.id]?.frame == nil
+            current[$0.id]?.frame == nil && $0.expectsVideo
         }.compactMap(\.switcherInput)
         onAir.setRecoveryInputs(Set(inputs))
         if let prep = recoveryPrep, verified(prep) { recoveryPreparing = false }

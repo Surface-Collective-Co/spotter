@@ -18,7 +18,9 @@ public struct CameraDetector: Sendable {
         async let canon = ask(host, .canon)
         async let usual = ask(host, .marshall)
         async let avipas = ask(host, .avipas)
-        let (c, u, a) = await (canon, usual, avipas)
+        async let blackmagic = ask(host, .blackmagic)
+        let (c, u, a, b) = await (canon, usual, avipas, blackmagic)
+        if b == .yes { return .blackmagic }
         // Canons can answer VISCA too, so their own protocol is the surer sign.
         if c == .yes { return .canon }
         if u == .yes { return .marshall }
@@ -29,6 +31,7 @@ public struct CameraDetector: Sendable {
     }
 
     @Sendable static func askCamera(_ host: String, _ make: CameraMake) async -> Answer {
+        if make == .blackmagic { return await BlackmagicClient.isCamera(host: host) ? .yes : .no }
         if make == .canon {
             do {
                 _ = try await CanonClient(host: host, timeout: 1.5).status()

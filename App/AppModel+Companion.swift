@@ -130,9 +130,9 @@ extension AppModel {
                 id: c.id.uuidString, name: c.name, onAir: snap?.onAir ?? false, paused: snap?.paused ?? false,
                 hasVideo: snap?.frame != nil, status: snap?.controlProblem.map { "Camera control: \($0)" } ?? snap?.status.text ?? "Starting",
                 tone: snap?.controlProblem != nil ? "problem" : tone, job: job.kind.title, follows: follows,
-                practice: c.kind == .practice,
-                shots: c.shots.map { .init(id: $0.id.uuidString, name: $0.name) },
-                moves: c.moves.map { .init(id: $0.id.uuidString, name: $0.name, active: playingMoves[c.id] == $0.id) })
+                practice: c.kind == .practice, turns: c.turns,
+                shots: c.usableShots.map { .init(id: $0.id.uuidString, name: $0.name) },
+                moves: c.usableMoves.map { .init(id: $0.id.uuidString, name: $0.name, active: playingMoves[c.id] == $0.id) })
         }
         return CompanionState(deviceName: deviceName, mode: mode.rawValue, modes: modes, rehearsal: rehearsal,
                               switcherOn: switcher.enabled, tallyReceiving: tallyIsReceiving,
@@ -192,10 +192,10 @@ extension AppModel {
             guard cam(id) != nil else { return .error(404, "That camera is gone.") }
             follow(id, trackID: nil)
         case .goToShot(let id, let shotID):
-            guard let shot = cam(id)?.shots.first(where: { $0.id == shotID }) else { return .error(404, "That shot is gone.") }
+            guard let shot = cam(id)?.usableShots.first(where: { $0.id == shotID }) else { return .error(404, "That shot is gone.") }
             goToShot(id, shot: shot)
         case .playMove(let id, let moveID):
-            guard let move = cam(id)?.moves.first(where: { $0.id == moveID }) else { return .error(404, "That move is gone.") }
+            guard let move = cam(id)?.usableMoves.first(where: { $0.id == moveID }) else { return .error(404, "That move is gone.") }
             playMove(id, move: move)
         case .stop(let id):
             guard cam(id) != nil else { return .error(404, "That camera is gone.") }

@@ -14,7 +14,7 @@ body:
     id: make
     attributes:
       label: Who made the camera?
-      options: [Marshall, AViPAS, Canon, Another make]
+      options: [Marshall, AViPAS, Canon, Blackmagic, Another make]
     validations:
       required: true
   - type: input
@@ -34,7 +34,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.23.0
+      placeholder: for example 0.24.0
     validations:
       required: true
   - type: markdown
@@ -95,6 +95,7 @@ body:
         - label: "28. Matching makes two cameras look alike (Point both at the same person, then Match another camera)"
         - label: "29. Pick something white takes the tint out of the spot you click (With a sheet of paper or a white shirt in view)"
         - label: "30. Fix skin tone makes a face look natural (Zoomed in on someone under the normal white lights)"
+        - label: "31. Warmth and tint change the picture the right way (higher warmth is warmer) (Blackmagic only: Picture → Unlock picture)"
   - type: textarea
     id: problems
     attributes:

@@ -16,13 +16,14 @@ struct CameraPicturePanel: View {
         let refusal = model.pictureRefusal(camera.id)
         let off = desk.state == nil || !desk.isUnlocked || refusal != nil || desk.busy != nil
         lockRow(refusal)
-        ColorGraphs(camera: camera, other: others.first { $0.id == comparing }, locked: off)
+        if camera.expectsVideo { ColorGraphs(camera: camera, other: others.first { $0.id == comparing }, locked: off)
             .onChange(of: off || model.isLive(camera.id)) { _, no in if no { picking = false } }
             .onDisappear { picking = false }
+        }
         if let state = desk.state {
             color(state).disabled(off)
             brightness(state).disabled(off)
-            MatchSection(camera: camera, others: others, comparing: $comparing, locked: !desk.isUnlocked || refusal != nil)
+            if camera.expectsVideo { MatchSection(camera: camera, others: others, comparing: $comparing, locked: !desk.isUnlocked || refusal != nil) }
             looks.disabled(off)
         } else if desk.problem == nil {
             HStack { ProgressView().controlSize(.small); Text("Asking the camera…").foregroundStyle(Palette.muted) }
@@ -90,7 +91,7 @@ struct CameraPicturePanel: View {
                 }
             }
             HStack {
-                if state.options.scale(.red) != nil && state.options.scale(.blue) != nil {
+                if state.options.scale(.red) != nil && state.options.scale(.blue) != nil && camera.expectsVideo {
                     Button(picking ? "Click the picture…" : "Pick something white") { picking.toggle() }
                         .help("Click something white or gray in the picture, like a shirt or a sheet of paper. Spotter adjusts red and blue until it has no tint.")
                 }
@@ -100,7 +101,7 @@ struct CameraPicturePanel: View {
                 }
             }
             .disabled(model.isLive(camera.id))
-            ForEach([PictureValue.red, .blue, .colorStrength], id: \.self) { PictureSlider(camera: camera.id, value: $0, state: state) }
+            ForEach([PictureValue.warmth, .tint, .red, .blue, .colorStrength], id: \.self) { PictureSlider(camera: camera.id, value: $0, state: state) }
             if state.settings.red != nil, !state.canChange(.red) {
                 Text("To change red and blue, set white balance to “By hand”.").font(.caption).foregroundStyle(Palette.muted)
             }
@@ -116,7 +117,7 @@ struct CameraPicturePanel: View {
                 }
             }
             ForEach([PictureValue.brightness, .iris, .shutter, .gain], id: \.self) { v in
-                if state.canChange(v) { PictureSlider(camera: camera.id, value: v, state: state) }
+                if state.canChange(v) || state.options.blocked[v] != nil && state.settings[v] != nil { PictureSlider(camera: camera.id, value: v, state: state) }
             }
             if let on = state.settings.backlight {
                 Toggle("Bright light behind people", isOn: Binding(get: { on }, set: { model.changePicture(camera.id, .backlight($0)) }))

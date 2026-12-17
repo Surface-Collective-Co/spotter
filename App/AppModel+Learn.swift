@@ -81,7 +81,7 @@ extension AppModel {
 
     private func beginLearnSession(_ kind: LearnSessionInfo.Kind) {
         let now = Date()
-        let info = LearnSessionInfo(kind: kind, started: now, cameras: settings.cameras.map(LearnCamera.init),
+        let info = LearnSessionInfo(kind: kind, started: now, cameras: settings.cameras.filter(\.turns).map(LearnCamera.init),
                                     worshipHoldSeconds: settings.worshipHoldSeconds)
         let log = LearnLog(folder: LearnLog.folder(settingsURL: store.url, date: now))
         log.write(info: info)
@@ -176,7 +176,8 @@ extension AppModel {
         }
         let service = isLearningService
         let knows = knowsOnAir
-        for c in settings.cameras {
+        // There's nothing to learn about moving one that a person points.
+        for c in settings.cameras where c.turns {
             guard let op = operators[c.id], surveyJobs[c.id] == nil else { continue }
             let byHand = service || runByHand(c)
             guard byHand else { learnWatch.lastPosition[c.id] = nil; continue }
