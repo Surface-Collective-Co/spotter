@@ -1,0 +1,78 @@
+name: Switcher report
+description: Tell us how Spotter worked with your Blackmagic ATEM or Ross Carbonite, good or bad. About ten minutes.
+title: "Switcher report: "
+labels: ["switcher report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is how other churches learn what works. Even one or two checks help.
+
+        Try things **with no service running**: this changes what's on the screen.
+        This report is **public**, so please leave out passwords, stream keys, network addresses, church names and pictures of people.
+  - type: dropdown
+    id: make
+    attributes:
+      label: Who made the switcher?
+      options: [Blackmagic ATEM, Ross Carbonite]
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Exact model
+      placeholder: for example ATEM Mini Pro ISO
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Switcher software version, if you can find it
+      description: For an ATEM, in ATEM Setup.
+      placeholder: for example 9.6
+  - type: input
+    id: spotter
+    attributes:
+      label: Spotter version
+      description: In Spotter, Setup → Help.
+      placeholder: for example 0.20.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      description: Tick what you tried and saw working. On a Ross, skip the ones that don't fit.
+      options:
+        - label: "1. Find devices finds it (Setup → Cameras → Find devices)"
+        - label: "2. Connects, and shows the right model (Setup → Switcher)"
+        - label: "3. Connects while ATEM Software Control and the panel are in use too (Same place)"
+        - label: "4. Comes back by itself after the ATEM restarts (Turn the ATEM off and on)"
+        - label: "5. Shows which camera is live, whoever changes it (Change cameras on the ATEM itself)"
+        - label: "6. Puts a camera on the screen, with a smooth mix and a straight cut (The big buttons)"
+        - label: "7. A smooth mix takes about as long as you set (Setup → Switcher → Mix length, 1 second)"
+        - label: "8. Fades an upstream key (Key 1 to 4) on and off, and a camera change straight after still works (Extra keyers)"
+        - label: "9. Fades a downstream key on and off (Extra keyers)"
+        - label: "10. The key's button is right after someone uses the ATEM's own buttons (Turn the key on at the ATEM)"
+        - label: "11. Remember how lyrics look now, then Fix Lyrics, puts a changed key back (Change the key's clip or gain in between)"
+        - label: "12. Warns when the key is changed while lyrics are up (Change it with lyrics on the screen)"
+        - label: "13. Fade to black, and back (The strip on the main window)"
+        - label: "14. Runs a macro, and puts a picture on an output (Setup → Switcher → Other buttons)"
+        - label: "15. Runs a whole service without dropping out (A rehearsal counts too)"
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt wrong?
+      description: Give the check's number if you can. For example "7, the mix was twice as long as I set".
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)
+      description: Your video format (like 1080p30), how lyrics reach the switcher, or the words Spotter showed when something failed.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no passwords, stream keys, network addresses, church names or pictures of people in this report.
+          required: true

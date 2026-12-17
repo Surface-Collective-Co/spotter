@@ -106,7 +106,7 @@ public enum CompanionAction: Equatable, Sendable {
         case "auto": return .auto
         case "fadeToBlack": return .fadeToBlack
         case "toggleKey":
-            guard let n = (obj["number"] as? NSNumber)?.intValue, (1...4).contains(n) else { return nil }
+            guard let n = (obj["number"] as? NSNumber)?.intValue, SwitcherMake.atem.keys.contains(n) else { return nil }
             return .toggleKey(n)
         case "fixLyrics": return .fixLyrics
         case "pause": return uuid("camera").map { .pause($0) }
@@ -207,6 +207,8 @@ public struct CompanionState: Codable, Equatable, Sendable {
     public var learn: Learn?
     /// What the button that repairs the lyrics key says; nil when repairs aren't set up.
     public var fixLyrics: String?
+    /// Someone changed the lyrics key while lyrics were up: what to say about it.
+    public var lyricsWarning: String?
 
     public init(deviceName: String, mode: String, modes: [Mode], rehearsal: Bool, switcherOn: Bool,
                 tallyReceiving: Bool, smoothTakes: Bool, switcherMessage: String?, sources: [Source], keys: [Key],
@@ -220,7 +222,12 @@ public struct CompanionState: Codable, Equatable, Sendable {
 
 extension CompanionState {
     public func withLearn(_ l: Learn) -> CompanionState { var c = self; c.learn = l; return c }
-    public func withFixLyrics(_ title: String?) -> CompanionState { var c = self; c.fixLyrics = title; return c }
+    public func withFixLyrics(_ title: String?, warning: String? = nil) -> CompanionState {
+        var c = self
+        c.fixLyrics = title
+        c.lyricsWarning = warning
+        return c
+    }
 }
 
 /// Stops a camera that a phone was steering when the phone's repeats stop arriving

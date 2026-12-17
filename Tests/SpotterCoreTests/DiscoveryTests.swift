@@ -10,6 +10,19 @@ private struct FakeProber: PortProber {
 }
 
 final class DiscoveryTests: XCTestCase {
+    private struct FakeAtems: AtemProber {
+        let hosts: Set<String>
+        func isAtem(host: String, timeoutMs: Int) async -> Bool { hosts.contains(host) }
+    }
+
+    func testFindsAnAtem() async {
+        let found = await DeviceScanner(prober: FakeProber(open: ["192.168.1.9:7788"]), atem: FakeAtems(hosts: ["192.168.1.20"]))
+            .scan(hosts: ["192.168.1.20", "192.168.1.9", "192.168.1.30"], timeoutMs: 1)
+        XCTAssertEqual(found.map(\.host), ["192.168.1.9", "192.168.1.20"])
+        XCTAssertEqual(found.map(\.switcherMake), [.ross, .atem])
+        XCTAssertEqual(found.map(\.controlPort), [7788, 9910])
+    }
+
     func testFindsACameraAndASwitcher() async {
         let prober = FakeProber(open: [
             "192.168.1.42:8557",            // a camera (main Marshall RTSP port)

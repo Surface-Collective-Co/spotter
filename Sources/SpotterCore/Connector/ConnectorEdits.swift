@@ -176,11 +176,23 @@ public enum ConnectorEdits {
     public static func switcher(_ s: inout SwitcherConfig, _ a: ToolArgs) throws -> [String] {
         var n = s
         var said: [String] = []
+        if let v = a.string("switcher_make") {
+            guard let make = SwitcherMake(rawValue: v.lowercased()) else { throw EditProblem("switcher_make must be ross or atem.") }
+            n.use(make); said.append(make.title)
+        }
+        let make = n.make, keys = make.keys
+        /// Some settings only mean something on a Ross.
+        func rossOnly(_ o: ToolArgs, _ names: [String]) throws {
+            if make == .atem, let name = names.first(where: { o.has($0) }) {
+                throw EditProblem("\(name) is only for a Ross. An ATEM " + (name == "tally_port" ? "sends its tally by itself." : "uses lyrics_repair remember_now instead."))
+            }
+        }
+        try rossOnly(a, ["tally_port"])
         if let v = try flag(a, "on") { n.enabled = v; said.append(v ? "switcher on" : "switcher off") }
         if let v = a.string("address") { n.host = v; said.append(v.isEmpty ? "no address" : "address \(v)") }
         if let v = try ranged(a, "control_port", 1...65535, "control_port") { n.port = v; said.append("control port \(v)") }
         if let v = try ranged(a, "tally_port", 1...65535, "tally_port") { n.tallyPort = v; said.append("tally port \(v)") }
-        if let v = try ranged(a, "program_me", 1...3, "program_me") { n.me = v; said.append("program ME \(v)") }
+        if let v = try ranged(a, "program_me", make.mixEffects, "program_me") { n.me = v; said.append("program ME \(v)") }
         if let v = try flag(a, "smooth_mix") { n.smoothTakes = v; said.append(v ? "smooth mix" : "straight cut") }
         if a.has("mix_seconds") {
             guard let secs = a.number("mix_seconds"), secs >= 0.2, secs <= 3 else { throw EditProblem("mix_seconds must be 0.2–3.") }
@@ -199,12 +211,15 @@ public enum ConnectorEdits {
         }
         if a.has("lower_third_key") {
             if a.isNone("lower_third_key") { n.lowerThirdKey = nil; said.append("no lower-third button") }
-            else if let v = try ranged(a, "lower_third_key", 1...4, "lower_third_key") { n.lowerThirdKey = v; said.append("lower thirds on key \(v)") }
+            else if let v = try ranged(a, "lower_third_key", keys, "lower_third_key") { n.lowerThirdKey = v; said.append("lower thirds on \(make.keyName(v).lowercased())") }
         }
         if let list = a.objects("extra_buttons") {
             n.extraSources = try list.map { b in
                 guard let name = b.string("name"), !name.isEmpty, let source = b.string("source"), !source.isEmpty else {
                     throw EditProblem("Each extra button needs a name and a source (like IN:4).")
+                }
+                guard make.understands(source) else {
+                    throw EditProblem("An ATEM button's source is IN:4, MP:1 (media player), COL:1, SS:1 (super source), BLACK, BARS, MACRO:2 or AUX:1:IN:4, not “\(source)”.")
                 }
                 let id = s.extraSources.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.id ?? UUID()
                 return SwitcherButtonConfig(id: id, name: name, source: source.uppercased())
@@ -213,8 +228,8 @@ public enum ConnectorEdits {
         }
         if let list = a.objects("key_buttons") {
             n.extraKeys = try list.map { b in
-                guard let name = b.string("name"), !name.isEmpty, let key = b.int("key"), (1...4).contains(key) else {
-                    throw EditProblem("Each key button needs a name and a key number 1–4.")
+                guard let name = b.string("name"), !name.isEmpty, let key = b.int("key"), keys.contains(key) else {
+                    throw EditProblem("Each key button needs a name and a key number 1–\(keys.upperBound).")
                 }
                 let id = s.extraKeys.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.id ?? UUID()
                 return SwitcherKeyConfig(id: id, name: name, keyNumber: key)
@@ -222,10 +237,13 @@ public enum ConnectorEdits {
             said.append("key buttons: " + (n.extraKeys.isEmpty ? "none" : n.extraKeys.map { "\($0.name) (key \($0.keyNumber))" }.joined(separator: ", ")))
         }
         if a.has("lyrics_repair") {
-            guard let o = a.object("lyrics_repair") else { throw EditProblem("lyrics_repair must be {on, key, blend, lyrics_input, recording_bank, recording_number}.") }
+            guard let o = a.object("lyrics_repair") else { throw EditProblem("lyrics_repair must be {on, key, blend, lyrics_input, recording_bank, recording_number, remember_now, forget}.") }
             var r = n.keyRepair
+            try rossOnly(o, ["blend", "lyrics_input", "recording_bank", "recording_number"])
+            if make == .ross, o.has("remember_now") || o.has("forget") { throw EditProblem("remember_now and forget are only for an ATEM. A Ross can't be asked how its key is set up.") }
             if let v = try flag(o, "on") { r.enabled = v; said.append(v ? "lyrics repair on" : "lyrics repair off") }
-            if let v = try ranged(o, "key", 1...4, "key") { r.key = v; said.append("repairs key \(v)") }
+            if let v = try ranged(o, "key", keys, "key") { r.key = v; said.append("repairs \(make.keyName(v).lowercased())") }
+            if o.bool("forget") == true { r.atemLook = nil; said.append("forgot how lyrics should look") }
             if let v = o.string("blend") {
                 guard let b = KeyRepairConfig.Blend(rawValue: v.lowercased()) else {
                     throw EditProblem("blend must be " + KeyRepairConfig.Blend.allCases.map(\.rawValue).joined(separator: ", ") + ".")
@@ -254,7 +272,7 @@ public enum ConnectorEdits {
         ("prayer", .prayer), ("invitation", .invitation),
     ]
 
-    public static func cueSync(_ c: inout CueSyncConfig, _ a: ToolArgs) throws -> [String] {
+    public static func cueSync(_ c: inout CueSyncConfig, _ a: ToolArgs, keys: ClosedRange<Int> = SwitcherMake.ross.keys) throws -> [String] {
         var n = c
         var said: [String] = []
         if let v = try flag(a, "change_moment_from_slides") { n.enabled = v; said.append(v ? "slides change the service moment" : "slides don't change the service moment") }
@@ -274,7 +292,7 @@ public enum ConnectorEdits {
         }
         if a.has("worship_lyrics_key") {
             if a.isNone("worship_lyrics_key") { n.worshipKeyer = nil; said.append("no lyrics key in worship") }
-            else if let v = try ranged(a, "worship_lyrics_key", 1...4, "worship_lyrics_key") { n.worshipKeyer = v; said.append("lyrics key \(v) on in worship") }
+            else if let v = try ranged(a, "worship_lyrics_key", keys, "worship_lyrics_key") { n.worshipKeyer = v; said.append("lyrics key \(v) on in worship") }
         }
         c = n
         return said

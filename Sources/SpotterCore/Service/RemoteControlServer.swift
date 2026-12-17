@@ -83,7 +83,7 @@ public enum RemoteControlRouter {
             }
         }
         if parts.count == 2 && parts[0] == "lyrics" && parts[1].lowercased() == "fix" { return .fixLyrics }
-        if parts.count == 3 && parts[0] == "key", let k = Int(parts[1]), (1...4).contains(k) {
+        if parts.count == 3 && parts[0] == "key", let k = Int(parts[1]), SwitcherMake.atem.keys.contains(k) {
             switch parts[2].lowercased() {
             case "on": return .key(k, true)
             case "off": return .key(k, false)

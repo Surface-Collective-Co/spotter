@@ -1,6 +1,7 @@
 import Foundation
 
 /// Puts the lyrics key back the way it should be, so nobody has to understand the switcher's panel.
+/// On a Ross:
 /// RossTalk can set a key's source and blend, and run a custom control recorded on the switcher for
 /// the rest (key type, clip, gain, transparency, mask). It can't read any of them back.
 public struct KeyRepairConfig: Codable, Hashable, Sendable {
@@ -23,29 +24,35 @@ public struct KeyRepairConfig: Codable, Hashable, Sendable {
     /// Repair the key by itself whenever lyrics come on. Off until someone turns it on, because a
     /// church may have set its key up differently on purpose.
     public var enabled: Bool
-    public var key: Int
+    public var key: Int {
+        didSet { if key != oldValue { atemLook = nil } }  // that was another key's look
+    }
     public var blend: Blend
     /// The switcher input the lyrics come in on. Also how Spotter notices lyrics turned on at the panel.
     public var input: Int?
     /// A custom control recorded on the switcher that sets the rest of the key.
     public var controlBank: Int
     public var controlNumber: Int?
+    /// ATEM only: how the key looked when someone pressed "Remember how lyrics look now". An ATEM
+    /// can be asked for every setting, so this replaces the blend, input and recording above.
+    public var atemLook: AtemKeyLook?
 
     public static let inputs = 1...24
     public static let banks = 1...16
     public static let controls = 1...99
 
     public init(enabled: Bool = false, key: Int = 1, blend: Blend = .normal, input: Int? = nil,
-                controlBank: Int = 1, controlNumber: Int? = nil) {
+                controlBank: Int = 1, controlNumber: Int? = nil, atemLook: AtemKeyLook? = nil) {
         self.enabled = enabled
-        self.key = max(1, min(4, key))
+        self.key = max(1, min(8, key))
+        self.atemLook = atemLook
         self.blend = blend
         self.input = input.flatMap { Self.inputs.contains($0) ? $0 : nil }
         self.controlBank = max(Self.banks.lowerBound, min(Self.banks.upperBound, controlBank))
         self.controlNumber = controlNumber.flatMap { Self.controls.contains($0) ? $0 : nil }
     }
 
-    enum CodingKeys: String, CodingKey { case enabled, key, blend, input, controlBank, controlNumber }
+    enum CodingKeys: String, CodingKey { case enabled, key, blend, input, controlBank, controlNumber, atemLook }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,7 +61,8 @@ public struct KeyRepairConfig: Codable, Hashable, Sendable {
                   blend: (try? c.decodeIfPresent(Blend.self, forKey: .blend)) ?? .normal,
                   input: try? c.decodeIfPresent(Int.self, forKey: .input),
                   controlBank: (try? c.decodeIfPresent(Int.self, forKey: .controlBank)) ?? 1,
-                  controlNumber: try? c.decodeIfPresent(Int.self, forKey: .controlNumber))
+                  controlNumber: try? c.decodeIfPresent(Int.self, forKey: .controlNumber),
+                  atemLook: try? c.decodeIfPresent(AtemKeyLook.self, forKey: .atemLook))
     }
 
     /// How long the switcher gets to finish the recording before Spotter goes on.

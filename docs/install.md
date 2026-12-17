@@ -2,7 +2,8 @@
 
 You need a Mac (Apple silicon, macOS 14 or newer) on the same network as the cameras and the
 switcher. Spotter works with Marshall, AViPAS and Canon PTZ cameras, and others that take VISCA over
-IP and send RTSP video, and optionally a Ross Carbonite switcher. See [which models have
+IP and send RTSP video, and optionally a Ross Carbonite or
+Blackmagic ATEM switcher. See [which models have
 been tested](compatibility.md).
 
 1. Download the newest signed copy from **https://surface-collective.co/spotter** and double-click it.
@@ -30,12 +31,15 @@ checks straight away.
    - **AViPAS AV-2000** models: in the camera's on-screen menu, set the VISCA option to **Over IP**.
    - Marshall cameras send their main video at `rtsp://<address>:8557/h264`. After a Marshall
      firmware update, use **Reboot** on the camera's web page, or its focus can stay broken.
-2. Set each camera's **Switcher input** (which input it's plugged into on the Carbonite).
+2. Set each camera's **Switcher input** (which input it's plugged into on the switcher).
 3. Point each camera with the arrows and **Save this view** for the shots you like
    (for example "Band wide", "Leader", "Room", "Pulpit").
 4. **Setup → Camera jobs**: choose what each camera does in each part of the service.
-5. **Setup → Switcher**: type the Carbonite's address, then follow the tally steps on that page
-   so Spotter knows which camera is on the screen.
+5. **Setup → Switcher**: choose who made your switcher and type its address.
+   - **Ross Carbonite:** follow the tally steps on that page so Spotter knows which camera is on the screen.
+   - **Blackmagic ATEM:** press **Save and connect**. There's nothing to set up on the ATEM, but its network
+     port has to be plugged in (USB alone isn't enough). Nobody has tried this on a real ATEM yet, so do it
+     with no service running, and [tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml).
 6. Once it's working, [tell us how your camera did](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
    It helps the next church with the same one.
 
@@ -45,7 +49,8 @@ to follow them. **Hands Off** lets go of every camera. Joysticks always win.
 
 The **Lyrics** button on the switcher strip mixes Key 1 (the lower-third lyrics) on and off. It
 lights up while the lyrics are showing. If someone turned them on at the switcher panel, the
-first click lights the button to match, and the next click takes them off. A Stream Deck can use
+first click lights the button to match, and the next click takes them off. (With an ATEM the button
+is always right, whoever turned them on.) A Stream Deck can use
 `/key/1/on`, `/key/1/off` or `/key/1/toggle`. Rename it or change its key under
 **Setup → Switcher → Extra keyers**.
 
@@ -55,6 +60,15 @@ it back. The usual sign: lyrics glow through the picture like a blend mode inste
 cleanly on top. Turn on **Setup → Switcher → Keep lyrics looking right**, and Spotter puts the key
 back whenever lyrics come on and when Worship starts. A **Fix Lyrics** button does it on the spot,
 on the Mac and on paired phones (Stream Deck: `/lyrics/fix`). It never turns lyrics on or off.
+
+**On a Blackmagic ATEM:** choose the key your lyrics are on, get them looking right on the screen, and
+press **Remember how lyrics look now**. That's all. If someone changes the key while lyrics are up,
+Spotter shows a warning and leaves it to you. When you change the look on purpose, press Remember again.
+Picture-in-picture and pattern keys have more settings than Spotter can put back. Keys 1 to 4
+(upstream) borrow the main mix to fade, so a camera change waits for them; downstream keys don't.
+In Stream Deck addresses, downstream keys 1 to 4 are `/key/5` to `/key/8`.
+
+**On a Ross Carbonite:**
 
 1. **Blend:** Normal suits most churches.
 2. **Lyrics come in on:** the switcher input your lyrics computer is plugged into. This also fixes a
@@ -78,7 +92,7 @@ manual; names differ a little between models, and some panels only record from D
    with lyrics on.
 6. Store the switcher's setup to a USB drive, so the recording can be brought back if it's erased.
 
-Spotter can't read the key's settings, so if someone changes them while lyrics are already up, press
+Spotter can't read a Ross key's settings, so if someone changes them while lyrics are already up, press
 **Fix Lyrics**.
 
 **Moves** are slow camera motions (a push in on the pulpit, a pan across the band) that ease in
@@ -131,7 +145,7 @@ on another change. If Spotter can't prepare a shot, the cue stays next so you ca
 skip it. **Hands Off** disarms slide following. Title keyword rules apply when slide
 following is off, and a title that matches multiple modes leaves the current mode in place.
 
-If the Carbonite has a dedicated lyrics key, you can choose it under **Setup → Automation**.
+If the switcher has a dedicated lyrics key, you can choose it under **Setup → Automation**.
 Spotter cues that key when entering or leaving Worship. Leave the setting blank if the
 switcher operator handles lyrics.
 
