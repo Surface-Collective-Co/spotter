@@ -34,7 +34,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Spotter talks to the church's PTZ cameras and the Ross switcher on the local network.</string>
+	<string>Spotter talks to the church's PTZ cameras and video switcher on the local network.</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>

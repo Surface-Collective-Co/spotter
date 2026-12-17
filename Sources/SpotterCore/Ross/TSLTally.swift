@@ -63,8 +63,26 @@ public final class TallyBoard: @unchecked Sendable {
     private var reportedAt: [Int: Double] = [:]
     private var lastHeard = Date.distantPast
     private let lock = NSLock()
+    /// The numbers that are real inputs on this switcher; others are its own sources.
+    private let inputs: ClosedRange<Int>
 
-    public init() {}
+    public init(inputs: ClosedRange<Int> = SwitcherMake.ross.inputs) { self.inputs = inputs }
+
+    /// Everything a switcher that reports itself (ATEM) says at once.
+    public func replace(_ all: [TallyEntry]) {
+        let now = Date()
+        let uptime = ProcessInfo.processInfo.systemUptime
+        lock.withLock {
+            entries = Dictionary(all.map { ($0.address, $0) }, uniquingKeysWith: { $1 })
+            reportedAt = entries.mapValues { _ in uptime }
+            lastHeard = now
+        }
+    }
+
+    /// The switcher is still there and nothing changed.
+    func heard(if ready: Bool) { if ready { lock.withLock { lastHeard = Date() } } }
+    /// The connection is gone: what it said last no longer counts.
+    func lost() { lock.withLock { lastHeard = .distantPast } }
 
     public func apply(_ e: TallyEntry) {
         let now = Date()
@@ -88,7 +106,7 @@ public final class TallyBoard: @unchecked Sendable {
     }
 
     public var programInputs: [Int] {
-        lock.withLock { entries.values.filter { $0.program && $0.address >= 1 && $0.address <= 24 }.map(\.address).sorted() }
+        lock.withLock { entries.values.filter { $0.program && inputs.contains($0.address) }.map(\.address).sorted() }
     }
 
     public func hasReportedPreview(input: Int, since started: Double) -> Bool {
@@ -96,14 +114,14 @@ public final class TallyBoard: @unchecked Sendable {
     }
 
     public var previewInputs: [Int] {
-        lock.withLock { entries.values.filter { $0.preview && $0.address >= 1 && $0.address <= 24 }.map(\.address).sorted() }
+        lock.withLock { entries.values.filter { $0.preview && inputs.contains($0.address) }.map(\.address).sorted() }
     }
 
-    /// All switcher inputs (1...24) that have sent a non-empty label over TSL tally.
+    /// All switcher inputs that have sent a non-empty name.
     public var discoveredInputs: [(input: Int, label: String)] {
         lock.withLock {
             entries.values
-                .filter { $0.address >= 1 && $0.address <= 24 && !$0.label.isEmpty }
+                .filter { inputs.contains($0.address) && !$0.label.isEmpty }
                 .sorted { $0.address < $1.address }
                 .map { ($0.address, $0.label) }
         }

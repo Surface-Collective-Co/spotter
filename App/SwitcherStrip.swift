@@ -30,7 +30,11 @@ struct SwitcherStrip: View {
                     .help("Automatically switch to the next ready camera during \(model.mode.title) while tally confirms one live source")
                 }
                 Spacer(minLength: 8)
-                if let msg = model.switcherMessage {
+                if let msg = model.lyricsWarning {
+                    Label(msg, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Palette.accent)
+                        .lineLimit(1).help(msg)
+                }
+                if let msg = model.switcherTrouble {
                     Label(msg, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Palette.onAir)
                         .lineLimit(1).help(msg)
                 }
@@ -79,10 +83,11 @@ struct SwitcherStrip: View {
                             let on = model.activeKeys.contains(k.keyNumber)
                             Button(k.name) { model.toggleKey(k.keyNumber) }
                                 .tint(on ? Palette.accent : nil)
-                                .help(on ? "\(k.name) is showing (Key \(k.keyNumber)). Click to take it off." : "Show \(k.name) (Key \(k.keyNumber)) over the picture")
+                                .help(on ? "\(k.name) is showing (\(model.switcher.make.keyName(k.keyNumber))). Click to take it off." : "Show \(k.name) (\(model.switcher.make.keyName(k.keyNumber))) over the picture")
                         }
                         if let fix = model.fixLyricsTitle {
                             Button(fix) { model.fixLyrics() }
+                                .tint(model.lyricsWarning == nil ? nil : Palette.accent)
                                 .help("Lyrics look wrong? This puts their key back to its settings on the switcher. It doesn't turn them on or off.")
                         }
                         Button("Fade to black…") { confirmBlack = true }
@@ -113,6 +118,7 @@ struct SwitcherStrip: View {
     private var onScreenCaption: String {
         if model.tallyIsReceiving { return "Live from the switcher" }
         if let d = model.programDescription { return "From the program feed: \(d)" }
+        if model.switcher.make == .atem { return "Not connected to the ATEM: showing what Spotter last chose" }
         return "Tally not set up: showing what Spotter last chose"
     }
 
@@ -188,7 +194,7 @@ struct SwitcherStrip: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Put on screen now") { requestTake(b) }
-            if RossTalk.specialCommands(for: b.source, defaultME: model.switcher.me) == nil {
+            if !model.switcher.make.runsCommand(b.source) {
                 Button("Cue up next (Preview)") { model.preview(b.source) }
             }
         }
@@ -211,7 +217,7 @@ struct SwitcherStrip: View {
 
     private func specialIcon(for source: String) -> String {
         let upper = source.uppercased()
-        if upper.hasPrefix("CC:") { return "sparkles" }
+        if upper.hasPrefix("CC:") || upper.hasPrefix("MACRO:") { return "sparkles" }
         if upper.hasPrefix("MEM:") { return "square.stack.3d.up" }
         if upper.hasPrefix("AUX:") { return "tv" }
         return "rectangle.on.rectangle"

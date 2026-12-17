@@ -17,14 +17,17 @@ public enum SurveySafety {
         /// Someone pressed Stop (pause) on this camera.
         public var pausedByVolunteer: Bool
         public var controlProblem: String?
+        /// The switcher was connected and stopped answering, so nobody knows what's live.
+        public var switcherLost: Bool
 
         public init(cameraName: String, isPractice: Bool = false, surveyRunning: Bool = true, onProgram: Bool = false,
                     onPreview: Bool = false, rehearsal: Bool = false, joystickActive: Bool = false,
-                    phoneSteering: Bool = false, pausedByVolunteer: Bool = false, controlProblem: String? = nil) {
+                    phoneSteering: Bool = false, pausedByVolunteer: Bool = false, controlProblem: String? = nil, switcherLost: Bool = false) {
             self.cameraName = cameraName; self.isPractice = isPractice; self.surveyRunning = surveyRunning
             self.onProgram = onProgram; self.onPreview = onPreview; self.rehearsal = rehearsal
             self.joystickActive = joystickActive; self.phoneSteering = phoneSteering
             self.pausedByVolunteer = pausedByVolunteer; self.controlProblem = controlProblem
+            self.switcherLost = switcherLost
         }
     }
 
@@ -47,6 +50,7 @@ public enum SurveySafety {
         if let problem = f.controlProblem { return .leaveAlone("Spotter can't control \(f.cameraName): \(problem)") }
         if f.joystickActive { return .leaveAlone("Someone is using the joystick on \(f.cameraName), so the survey is waiting.") }
         if f.phoneSteering { return .leaveAlone("Someone is steering \(f.cameraName) from a phone, so the survey is waiting.") }
+        if f.switcherLost, !f.isPractice { return .stopCamera("Spotter lost the switcher, so it can't tell which camera is live. The survey is waiting.") }
         if f.onProgram { return .stopCamera("\(f.cameraName) is live on the screen, so the survey is holding it still.") }
         if f.onPreview { return .stopCamera("\(f.cameraName) is on preview, about to go live, so the survey is holding it still.") }
         if f.pausedByVolunteer { return .stopCamera("\(f.cameraName) is stopped in Spotter, so the survey is leaving it.") }

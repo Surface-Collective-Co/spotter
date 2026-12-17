@@ -123,7 +123,7 @@ extension AppModel {
             cameraName: cam.name, isPractice: cam.kind == .practice, surveyRunning: running ?? surveyContinues,
             onProgram: snap.onAir, onPreview: cam.switcherInput.map { isOnPreview(RossTalk.input($0)) } ?? false,
             rehearsal: rehearsal, joystickActive: snap.manualControl, phoneSteering: nudgeWatch.steering.contains(id),
-            pausedByVolunteer: snap.paused, controlProblem: snap.controlProblem))
+            pausedByVolunteer: snap.paused, controlProblem: snap.controlProblem, switcherLost: switcherLost))
     }
 
     /// Waits until the survey may move the camera: straight away if it's free, or 10 seconds

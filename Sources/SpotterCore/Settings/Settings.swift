@@ -329,7 +329,8 @@ public struct CameraConfig: Codable, Identifiable, Hashable, Sendable {
 public struct SwitcherButtonConfig: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var name: String
-    /// Ross source name, e.g. "IN:4" or "MS:1".
+    /// What it shows or runs, e.g. "IN:4". The rest is spelled the switcher's own way (see
+    /// `RossTalk.specialCommands` and `AtemButton`).
     public var source: String
     public init(id: UUID = UUID(), name: String, source: String) { self.id = id; self.name = name; self.source = source }
 }
@@ -339,7 +340,7 @@ public struct SwitcherKeyConfig: Codable, Identifiable, Hashable, Sendable {
     public var name: String
     public var keyNumber: Int
     public init(id: UUID = UUID(), name: String, keyNumber: Int) {
-        self.id = id; self.name = name; self.keyNumber = max(1, min(4, keyNumber))
+        self.id = id; self.name = name; self.keyNumber = max(1, min(8, keyNumber))
     }
 }
 
@@ -348,11 +349,14 @@ public struct SwitcherConfig: Codable, Hashable, Sendable {
     public static let standardKeys = [SwitcherKeyConfig(name: "Lyrics", keyNumber: 1)]
 
     public var enabled: Bool
+    public var make: SwitcherMake
     public var host: String
     public var port: Int
     /// Which ME is the program ME. On a Carbonite Solo this is usually 1.
-    public var me: Int
-    /// Port Spotter listens on for TSL tally from the switcher.
+    public var me: Int {
+        didSet { if me != oldValue { keyRepair.atemLook = nil } }  // that was another M/E's key
+    }
+    /// Port Spotter listens on for TSL tally from a Ross. An ATEM sends its own over the connection.
     public var tallyPort: Int
     /// Smooth mix (true) or straight cut (false) when a button is pressed.
     public var smoothTakes: Bool
@@ -360,7 +364,7 @@ public struct SwitcherConfig: Codable, Hashable, Sendable {
     public var transitionFrames: Int
     /// Extra buttons beyond the cameras (slides, video player, ...).
     public var extraSources: [SwitcherButtonConfig]
-    /// Keyer used for lower-thirds, if they want a button for it.
+    /// Key used for lower-thirds, if they want a button for it.
     public var lowerThirdKey: Int?
     /// Additional named keyer buttons (Lyrics, Logo, etc.).
     public var extraKeys: [SwitcherKeyConfig]
@@ -380,14 +384,43 @@ public struct SwitcherConfig: Codable, Hashable, Sendable {
                 extraSources: [SwitcherButtonConfig] = [], lowerThirdKey: Int? = nil,
                 extraKeys: [SwitcherKeyConfig] = SwitcherConfig.standardKeys, autoSwitchWorship: Bool = false,
                 modeBasedTransitions: Bool = false, holdCamerasOnInput: Int? = nil, autoSwitchInvitation: Bool = false,
-                keyRepair: KeyRepairConfig = KeyRepairConfig()) {
-        self.enabled = enabled; self.host = host; self.port = port; self.me = me; self.tallyPort = tallyPort
+                keyRepair: KeyRepairConfig = KeyRepairConfig(), make: SwitcherMake = .ross) {
+        self.enabled = enabled; self.make = make; self.host = host; self.port = port; self.me = me; self.tallyPort = tallyPort
         self.smoothTakes = smoothTakes; self.transitionFrames = transitionFrames
         self.extraSources = extraSources; self.lowerThirdKey = lowerThirdKey
         self.extraKeys = extraKeys; self.autoSwitchWorship = autoSwitchWorship
         self.modeBasedTransitions = modeBasedTransitions; self.holdCamerasOnInput = holdCamerasOnInput
         self.autoSwitchInvitation = autoSwitchInvitation
         self.keyRepair = keyRepair
+        keepKeysInRange()
+    }
+
+    /// Changes who made the switcher, with the port and limits that go with it. Buttons stay.
+    /// `before` is how things were the last time it was this make: going back to it gets the keys
+    /// and the remembered look back, so looking at the other make does no harm.
+    public mutating func use(_ newMake: SwitcherMake, before: SwitcherConfig? = nil) {
+        guard newMake != make else { return }
+        make = newMake
+        port = newMake.defaultPort
+        me = min(me, newMake.mixEffects.upperBound)
+        keyRepair.atemLook = nil
+        if let before, before.make == newMake {
+            port = before.port
+            me = before.me
+            lowerThirdKey = before.lowerThirdKey
+            keyRepair = before.keyRepair
+            for i in extraKeys.indices {
+                if let key = before.extraKeys.first(where: { $0.id == extraKeys[i].id }) { extraKeys[i].keyNumber = key.keyNumber }
+            }
+        }
+        keepKeysInRange()
+    }
+
+    private mutating func keepKeysInRange() {
+        let most = make.keys.upperBound
+        for i in extraKeys.indices { extraKeys[i].keyNumber = min(most, extraKeys[i].keyNumber) }
+        if let k = lowerThirdKey, k > most { lowerThirdKey = nil }
+        if keyRepair.key > most { keyRepair.key = most }
     }
 
     /// What the church calls the key that gets repaired ("Lyrics").
@@ -416,7 +449,7 @@ public struct CueSyncConfig: Codable, Hashable, Sendable {
     public var announcementsKeywords: String
     public var prayerKeywords: String
     public var invitationKeywords: String
-    /// Optional Carbonite keyer (1...4) to turn on during Worship cues and off when leaving Worship.
+    /// Optional key to turn on during Worship cues and off when leaving Worship.
     public var worshipKeyer: Int?
 
     public init(enabled: Bool = false, host: String = "", port: Int = 1025,
@@ -609,7 +642,7 @@ extension CameraConfig {
 extension SwitcherConfig {
     enum CodingKeys: String, CodingKey {
         case enabled, host, port, me, tallyPort, smoothTakes, transitionFrames, extraSources, lowerThirdKey
-        case extraKeys, autoSwitchWorship, modeBasedTransitions, holdCamerasOnInput, autoSwitchInvitation, keyRepair
+        case extraKeys, autoSwitchWorship, modeBasedTransitions, holdCamerasOnInput, autoSwitchInvitation, keyRepair, make
     }
 
     public init(from decoder: Decoder) throws {
@@ -634,7 +667,8 @@ extension SwitcherConfig {
                   modeBasedTransitions: try c.decodeIfPresent(Bool.self, forKey: .modeBasedTransitions) ?? false,
                   holdCamerasOnInput: try c.decodeIfPresent(Int.self, forKey: .holdCamerasOnInput),
                   autoSwitchInvitation: try c.decodeIfPresent(Bool.self, forKey: .autoSwitchInvitation) ?? false,
-                  keyRepair: (try? c.decodeIfPresent(KeyRepairConfig.self, forKey: .keyRepair)) ?? KeyRepairConfig())
+                  keyRepair: (try? c.decodeIfPresent(KeyRepairConfig.self, forKey: .keyRepair)) ?? KeyRepairConfig(),
+                  make: (try? c.decodeIfPresent(SwitcherMake.self, forKey: .make)) ?? .ross)
     }
 }
 

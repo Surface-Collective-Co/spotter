@@ -32,6 +32,7 @@ let package = Package(
             name: "SpotterCoreTests",
             dependencies: ["SpotterCore"],
             path: "Tests/SpotterCoreTests",
+            exclude: ["AtemRecordings"],  // read straight from the source folder
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ],

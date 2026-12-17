@@ -136,11 +136,11 @@ extension AppModel {
         }
         return CompanionState(deviceName: deviceName, mode: mode.rawValue, modes: modes, rehearsal: rehearsal,
                               switcherOn: switcher.enabled, tallyReceiving: tallyIsReceiving,
-                              smoothTakes: switcher.smoothTakes, switcherMessage: switcherMessage, sources: sources,
+                              smoothTakes: switcher.smoothTakes, switcherMessage: switcherTrouble, sources: sources,
                               keys: keys, cameras: cameras, claudeConnector: claudeConnectorURL)
             .withLearn(.init(on: isLearningService, status: learnLine, headline: latestLearn?.outcome?.report.headline,
                              coaching: latestLearn?.outcome?.report.coaching))
-            .withFixLyrics(fixLyricsTitle)
+            .withFixLyrics(fixLyricsTitle, warning: lyricsWarning)
     }
 
     private func perform(_ action: CompanionAction) -> HTTPResponse {

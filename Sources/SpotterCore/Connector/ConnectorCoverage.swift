@@ -108,6 +108,7 @@ public enum ConnectorCoverage {
 
         // Switcher
         "SwitcherConfig.enabled": .tool("change_switcher"),
+        "SwitcherConfig.make": .tool("change_switcher"),
         "SwitcherConfig.host": .tool("change_switcher"),
         "SwitcherConfig.port": .tool("change_switcher"),
         "SwitcherConfig.me": .tool("change_switcher"),
@@ -128,6 +129,7 @@ public enum ConnectorCoverage {
         "KeyRepairConfig.input": .tool("change_switcher"),
         "KeyRepairConfig.controlBank": .tool("change_switcher"),
         "KeyRepairConfig.controlNumber": .tool("change_switcher"),
+        "KeyRepairConfig.atemLook": .tool("change_switcher"),
 
         // Following ProPresenter
         "CueSyncConfig.enabled": .tool("change_service_settings"),

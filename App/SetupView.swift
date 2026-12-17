@@ -2,15 +2,18 @@ import SpotterCore
 import SwiftUI
 
 struct SetupView: View {
+    /// For checking a page's layout: SPOTTER_TEST_SETUP_TAB=Switcher starts on it.
+    @State private var tab = ProcessInfo.processInfo.environment["SPOTTER_TEST_SETUP_TAB"] ?? "Cameras"
+
     var body: some View {
-        TabView {
-            CamerasSetup().tabItem { Label("Cameras", systemImage: "video") }
-            JobsSetup().tabItem { Label("Camera jobs", systemImage: "list.bullet.rectangle") }
-            RoomSetup().tabItem { Label("Room", systemImage: "map") }
-            SwitcherSetup().tabItem { Label("Switcher", systemImage: "rectangle.split.3x1") }
-            AutomationSetup().tabItem { Label("Automation", systemImage: "bolt.horizontal") }
-            PhoneSetup().tabItem { Label("Phone", systemImage: "iphone") }
-            HelpPage().tabItem { Label("Help", systemImage: "questionmark.circle") }
+        TabView(selection: $tab) {
+            CamerasSetup().tabItem { Label("Cameras", systemImage: "video") }.tag("Cameras")
+            JobsSetup().tabItem { Label("Camera jobs", systemImage: "list.bullet.rectangle") }.tag("Camera jobs")
+            RoomSetup().tabItem { Label("Room", systemImage: "map") }.tag("Room")
+            SwitcherSetup().tabItem { Label("Switcher", systemImage: "rectangle.split.3x1") }.tag("Switcher")
+            AutomationSetup().tabItem { Label("Automation", systemImage: "bolt.horizontal") }.tag("Automation")
+            PhoneSetup().tabItem { Label("Phone", systemImage: "iphone") }.tag("Phone")
+            HelpPage().tabItem { Label("Help", systemImage: "questionmark.circle") }.tag("Help")
         }
         .padding()
         .background(Palette.background)
@@ -142,7 +145,7 @@ struct CameraEditor: View {
                     }
                     Picker("Switcher input", selection: $camera.switcherInput) {
                         Text("Not on the switcher").tag(Int?.none)
-                        ForEach(1...24, id: \.self) { n in Text("Input \(n)").tag(Int?.some(n)) }
+                        ForEach(model.switcher.make.inputs, id: \.self) { n in Text("Input \(n)").tag(Int?.some(n)) }
                     }
                     .onChange(of: camera.switcherInput) { model.updateCamera(camera, restart: true) }
                 } else {
@@ -666,16 +669,31 @@ struct JobRow: View {
 struct SwitcherSetup: View {
     @Environment(AppModel.self) private var model
     @State private var s = SwitcherConfig()
-    @State private var loaded = false
+    /// How things were the last time the other make was chosen here.
+    @State private var other: SwitcherConfig?
 
     var body: some View {
         Form {
             Section {
-                Toggle("Use the Ross switcher from Spotter", isOn: $s.enabled)
-                TextField("Switcher address", text: $s.host, prompt: Text("the Carbonite's IP address"))
-                Stepper("Program ME: \(s.me)", value: $s.me, in: 1...3)
-            } header: { Text("Ross Carbonite") } footer: {
-                Text("Spotter sends simple RossTalk commands (port \(s.port)). On a Carbonite Solo the program ME is usually 1.")
+                Picker("Switcher", selection: Binding(get: { s.make }, set: { make in
+                    let now = s
+                    s.use(make, before: other)
+                    other = now
+                })) {
+                    ForEach(SwitcherMake.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle("Use the switcher from Spotter", isOn: $s.enabled)
+                TextField("Switcher address", text: $s.host, prompt: Text("the \(s.make == .ross ? "Carbonite" : "ATEM")'s IP address"))
+                if s.make == .ross || (model.atem?.mixEffects ?? 1) > 1 || s.me > 1 {
+                    Stepper("Program ME: \(s.me)", value: $s.me, in: s.make.mixEffects)
+                }
+                if s.make == .atem { atemConnection }
+            } header: { Text(s.make.title) } footer: {
+                if s.make == .ross {
+                    Text("Spotter sends simple RossTalk commands (port \(String(s.port))). On a Carbonite Solo the program ME is usually 1.")
+                } else {
+                    Text("The address is in ATEM Setup, the app from Blackmagic. The ATEM has to be connected by its network port, not only USB. Nobody has tried this on a real ATEM yet. Please try it with no service running, and tell us how it goes on Spotter's GitHub page.")
+                }
             }
 
             Section("When a button is pressed") {
@@ -688,14 +706,14 @@ struct SwitcherSetup: View {
                         value: $s.transitionFrames, in: 6...90, step: 6)
                 Picker("Name/caption button uses keyer", selection: $s.lowerThirdKey) {
                     Text("No caption button").tag(Int?.none)
-                    ForEach(1...4, id: \.self) { Text("Key \($0)").tag(Int?.some($0)) }
+                    ForEach(keyChoices(s.lowerThirdKey), id: \.self) { Text(s.make.keyName($0)).tag(Int?.some($0)) }
                 }
                 Toggle("Auto-switch during Worship", isOn: $s.autoSwitchWorship)
                 Toggle("Auto-switch during the Invitation (never onto the congregation)", isOn: $s.autoSwitchInvitation)
                 Toggle("Adjust mix speed by mode (slow dissolve in Worship/Prayer)", isOn: $s.modeBasedTransitions)
                 Picker("Hold cameras still while this input is live", selection: $s.holdCamerasOnInput) {
                     Text("Never").tag(Int?.none)
-                    ForEach(1...24, id: \.self) { Text("Input \($0)").tag(Int?.some($0)) }
+                    ForEach(s.make.inputs, id: \.self) { Text("Input \($0)").tag(Int?.some($0)) }
                 }
             }
 
@@ -712,19 +730,23 @@ struct SwitcherSetup: View {
                             set: { val in
                                 if let idx = s.extraKeys.firstIndex(where: { $0.id == k.id }) { s.extraKeys[idx].keyNumber = val }
                             })) {
-                            ForEach(1...4, id: \.self) { Text("Key \($0)").tag($0) }
+                            ForEach(keyChoices(k.keyNumber), id: \.self) { Text(s.make.keyName($0)).tag($0) }
                         }
                         .labelsHidden()
-                        .frame(width: 90)
+                        .frame(width: s.make == .ross ? 90 : 170)
                         Button(role: .destructive) { s.extraKeys.removeAll { $0.id == k.id } } label: { Image(systemName: "trash") }
                     }
                 }
                 Button("Add a keyer button") {
                     let used = Set(s.extraKeys.map(\.keyNumber) + [s.lowerThirdKey].compactMap { $0 })
-                    let free = (1...4).first { !used.contains($0) } ?? 1
-                    s.extraKeys.append(SwitcherKeyConfig(name: free == 1 ? "Lyrics" : "Key \(free)", keyNumber: free))
+                    let free = keyChoices(nil).first { !used.contains($0) } ?? 1
+                    s.extraKeys.append(SwitcherKeyConfig(name: free == 1 ? "Lyrics" : s.make.keyName(free), keyNumber: free))
                 }
-            } header: { Text("Extra keyers (Lyrics, Logo…)") }
+            } header: { Text("Extra keyers (Lyrics, Logo…)") } footer: {
+                if s.make == .atem {
+                    Text("Key 1 to 4 are the ATEM's upstream keys. They borrow the main mix to fade, so a camera change waits for them. Downstream keys fade by themselves, so use one of those for lyrics if you can.")
+                }
+            }
 
             KeyRepairSection(s: $s)
 
@@ -734,8 +756,12 @@ struct SwitcherSetup: View {
                 ForEach(s.extraSources) { src in
                     HStack {
                         TextField("Button name", text: extraSource(src.id, \.name))
-                        TextField("Ross source", text: extraSource(src.id, \.source), prompt: Text("IN:4"))
-                            .frame(width: 120)
+                        if s.make == .atem {
+                            atemSourceMenu(src)
+                        } else {
+                            TextField("Ross source", text: extraSource(src.id, \.source), prompt: Text("IN:4"))
+                                .frame(width: 120)
+                        }
                         Button(role: .destructive) { s.extraSources.removeAll { $0.id == src.id } } label: { Image(systemName: "trash") }
                     }
                 }
@@ -747,29 +773,31 @@ struct SwitcherSetup: View {
                         s = model.switcher
                     }
                     .disabled(!model.tallyIsReceiving)
-                    .help("Read the input labels from Carbonite TSL tally")
+                    .help(s.make == .ross ? "Read the input labels from Carbonite TSL tally" : "Read the input names from the ATEM")
                 }
             } header: { Text("Other buttons (slides, video player…)") } footer: {
-                Text("Cameras get a button automatically once their switcher input is set. Sources are written the Ross way: IN:4 for input 4, MS:1 for media store 1, CC:1:01 for custom control, MEM:1:01 for a memory, or AUX:1:IN:4 for an aux screen. On a Carbonite Solo the HDMI inputs are IN:7, IN:8 and IN:9.")
+                Text(s.make == .atem ? "Cameras get a button automatically once their switcher input is set. For the rest, choose from what the ATEM has: its inputs, media players, colors and macros, or a picture to put on one of its outputs." : "Cameras get a button automatically once their switcher input is set. Sources are written the Ross way: IN:4 for input 4, MS:1 for media store 1, CC:1:01 for custom control, MEM:1:01 for a memory, or AUX:1:IN:4 for an aux screen. On a Carbonite Solo the HDMI inputs are IN:7, IN:8 and IN:9.")
             }
 
-            Section {
-                TextField("Listen for tally on port", value: $s.tallyPort, format: .number.grouping(.never))
-                if model.tallyIsReceiving {
-                    Label("Receiving tally from the switcher", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.preview)
-                } else if let p = model.tallyProblem {
-                    Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.onAir)
-                } else {
-                    Label("No tally yet", systemImage: "circle.dashed").foregroundStyle(Palette.muted)
-                }
-                Text("""
-                Tally tells Spotter which camera is on the screen, even when someone uses the switcher's own buttons. \
-                To turn it on, on the Carbonite: MENU → SYSTEM → NEXT → NEXT → Device Config → Add. \
-                Choose an Ethernet slot, Type “SerialTally”, SubType “TSLUMD_1.0”, then set the IP address to this Mac's address, \
-                Port \(s.tallyPort), Transport UDP, and Confirm.
-                """)
-                .font(.callout).foregroundStyle(Palette.muted)
-            } header: { Text("Tally (which camera is live)") }
+            if s.make == .ross {
+                Section {
+                    TextField("Listen for tally on port", value: $s.tallyPort, format: .number.grouping(.never))
+                    if model.tallyIsReceiving {
+                        Label("Receiving tally from the switcher", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.preview)
+                    } else if let p = model.tallyProblem {
+                        Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.onAir)
+                    } else {
+                        Label("No tally yet", systemImage: "circle.dashed").foregroundStyle(Palette.muted)
+                    }
+                    Text("""
+                    Tally tells Spotter which camera is on the screen, even when someone uses the switcher's own buttons. \
+                    To turn it on, on the Carbonite: MENU → SYSTEM → NEXT → NEXT → Device Config → Add. \
+                    Choose an Ethernet slot, Type “SerialTally”, SubType “TSLUMD_1.0”, then set the IP address to this Mac's address, \
+                    Port \(s.tallyPort), Transport UDP, and Confirm.
+                    """)
+                    .font(.callout).foregroundStyle(Palette.muted)
+                } header: { Text("Tally (which camera is live)") }
+            }
 
             ProgramFeedSection()
 
@@ -779,8 +807,65 @@ struct SwitcherSetup: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { if !loaded { s = model.switcher; loaded = true } }
+        .onAppear { s = model.switcher; other = nil }
+        .onChange(of: model.switcher) { old, new in
+            // Claude or a phone changed something while this page is open: don't save over it.
+            if s == old {
+                s = new
+            } else if new.keyRepair.atemLook != old.keyRepair.atemLook, s.make == new.make, s.me == new.me, s.keyRepair.key == new.keyRepair.key {
+                s.keyRepair.atemLook = new.keyRepair.atemLook
+            }
+        }
         .onDisappear { model.updateSwitcher(s) }
+    }
+
+    /// The keys to offer: what the connected ATEM really has, plus the one already chosen.
+    private func keyChoices(_ chosen: Int?) -> [Int] {
+        guard s.make == .atem, let keys = model.atem?.keys, !keys.isEmpty else { return Array(s.make.keys) }
+        return Set(keys + [chosen].compactMap { $0 }).sorted()
+    }
+
+    @ViewBuilder
+    private var atemConnection: some View {
+        if model.switcher.make == .atem, let atem = model.atem {
+            if atem.connected {
+                Label("Connected to \(atem.model)", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.preview)
+            } else if let problem = atem.problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.onAir)
+            } else {
+                Label("Connecting…", systemImage: "circle.dashed").foregroundStyle(Palette.muted)
+            }
+        }
+        Button("Save and connect") { model.updateSwitcher(s) }
+            .disabled(!s.enabled || s.host.isEmpty || s == model.switcher)
+    }
+
+    private func atemSourceMenu(_ src: SwitcherButtonConfig) -> some View {
+        let source = extraSource(src.id, \.source)
+        let choices = model.atem?.choices ?? []
+        return Menu {
+            ForEach(choices) { c in Button(c.name) { source.wrappedValue = c.source } }
+            if let outputs = model.atem?.outputs, outputs > 0 {
+                Divider()
+                ForEach(1...outputs, id: \.self) { n in
+                    Menu("Put on output \(n)") {
+                        ForEach(choices.filter { !$0.source.hasPrefix("MACRO") }) { c in
+                            Button(c.name) { source.wrappedValue = "AUX:\(n):\(c.source)" }
+                        }
+                    }
+                }
+            }
+            if choices.isEmpty {
+                ForEach(1...8, id: \.self) { n in Button("Input \(n)") { source.wrappedValue = "IN:\(n)" } }
+            }
+        } label: {
+            if s.make.understands(src.source) {
+                Text(model.sourceName(src.source))
+            } else {
+                Label("Choose a new source", systemImage: "exclamationmark.triangle.fill")
+            }
+        }
+        .frame(width: 230)
     }
 }
 
@@ -794,44 +879,83 @@ struct KeyRepairSection: View {
             Toggle("Put the lyrics key right whenever lyrics come on", isOn: $s.keyRepair.enabled)
             if s.keyRepair.enabled {
                 Picker("Lyrics are on", selection: $s.keyRepair.key) {
-                    ForEach(1...4, id: \.self) { Text("Key \($0)").tag($0) }
+                    ForEach(keyChoices, id: \.self) { Text(s.make.keyName($0)).tag($0) }
                 }
-                Picker("Blend (the key's Mode)", selection: $s.keyRepair.blend) {
-                    Text("Normal (most churches)").tag(KeyRepairConfig.Blend.normal)
-                    Text("Additive (adds light, like a blend mode)").tag(KeyRepairConfig.Blend.additive)
-                    Text("Full (a solid box)").tag(KeyRepairConfig.Blend.full)
-                    Text("Leave it alone").tag(KeyRepairConfig.Blend.leaveAlone)
-                }
-                Picker("Lyrics come in on", selection: $s.keyRepair.input) {
-                    Text("Not set").tag(Int?.none)
-                    ForEach(KeyRepairConfig.inputs, id: \.self) { Text("Input \($0)").tag(Int?.some($0)) }
-                }
-                Toggle("Also run a recording made on the switcher", isOn: Binding(
-                    get: { s.keyRepair.controlNumber != nil },
-                    set: { s.keyRepair.controlNumber = $0 ? 1 : nil }))
-                if let number = s.keyRepair.controlNumber {
-                    Stepper("Bank \(s.keyRepair.controlBank)", value: $s.keyRepair.controlBank, in: KeyRepairConfig.banks)
-                    Stepper("Custom control \(number)", value: Binding(
-                        get: { number }, set: { s.keyRepair.controlNumber = $0 }), in: KeyRepairConfig.controls)
-                }
-                Button("Save and try it now") {
-                    model.updateSwitcher(s)
-                    model.fixLyrics()
-                }
-                .disabled(!s.enabled || s.host.isEmpty)
+                if s.make == .atem { atemSettings } else { rossSettings }
                 if let problem = model.switcherMessage {
                     Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.onAir)
                 }
             }
         } header: { Text("Keep lyrics looking right") } footer: {
-            Text("""
-            If someone changes the lyrics key by accident on the switcher's panel, Spotter puts it back: each time lyrics \
-            come on, when Worship starts, and when you press Fix \(s.repairedKeyName). Choosing the input the lyrics come in \
-            on also fixes a wrong source, and (with tally) lets Spotter notice lyrics turned on at the panel. Spotter can't set \
-            the key's transparency, clip, gain or mask by itself. A recording on the switcher covers those: see “Keep \
-            lyrics looking right” in the install guide. Try it with no service running.
-            """)
+            if s.make == .atem {
+                Text("""
+                Get the lyrics looking right on the screen once, then press Remember how lyrics look now. From then on Spotter \
+                puts the key back that way each time lyrics come on, when Worship starts, and when you press Fix \(s.repairedKeyName). \
+                If someone changes it while lyrics are up, Spotter tells you and leaves it to you. Changing the look on purpose? \
+                Press Remember again afterwards. Try it with no service running.
+                """)
+            } else {
+                Text("""
+                If someone changes the lyrics key by accident on the switcher's panel, Spotter puts it back: each time lyrics \
+                come on, when Worship starts, and when you press Fix \(s.repairedKeyName). Choosing the input the lyrics come in \
+                on also fixes a wrong source, and (with tally) lets Spotter notice lyrics turned on at the panel. Spotter can't set \
+                the key's transparency, clip, gain or mask by itself. A recording on the switcher covers those: see “Keep \
+                lyrics looking right” in the install guide. Try it with no service running.
+                """)
+            }
         }
+    }
+
+    private var keyChoices: [Int] {
+        guard s.make == .atem, let keys = model.atem?.keys, !keys.isEmpty else { return Array(s.make.keys) }
+        return Set(keys + [s.keyRepair.key]).sorted()
+    }
+
+    private var tryButton: some View {
+        Button("Save and try it now") {
+            model.updateSwitcher(s)
+            model.fixLyrics()
+        }
+        .disabled(!s.enabled || s.host.isEmpty || (s.make == .atem && s.keyRepair.atemLook == nil))
+    }
+
+    @ViewBuilder
+    private var atemSettings: some View {
+        LabeledContent("Remembered look", value: s.keyRepair.atemLook.map(model.describe) ?? "Nothing yet")
+        if let look = s.keyRepair.atemLook, !look.coversEverything {
+            Text("This kind of key has more settings than Spotter can put back. It looks after the source and the mask.")
+                .font(.callout).foregroundStyle(Palette.muted)
+        }
+        Button("Remember how lyrics look now") {
+            s.keyRepair.atemLook = model.lyricsLookNow(key: s.keyRepair.key)
+            model.updateSwitcher(s)
+        }
+        .disabled(s.make != model.switcher.make || s.host != model.switcher.host || s.me != model.switcher.me || model.lyricsLookNow(key: s.keyRepair.key) == nil)
+        .help("Spotter has to be connected to the ATEM")
+        tryButton
+    }
+
+    @ViewBuilder
+    private var rossSettings: some View {
+        Picker("Blend (the key's Mode)", selection: $s.keyRepair.blend) {
+            Text("Normal (most churches)").tag(KeyRepairConfig.Blend.normal)
+            Text("Additive (adds light, like a blend mode)").tag(KeyRepairConfig.Blend.additive)
+            Text("Full (a solid box)").tag(KeyRepairConfig.Blend.full)
+            Text("Leave it alone").tag(KeyRepairConfig.Blend.leaveAlone)
+        }
+        Picker("Lyrics come in on", selection: $s.keyRepair.input) {
+            Text("Not set").tag(Int?.none)
+            ForEach(KeyRepairConfig.inputs, id: \.self) { Text("Input \($0)").tag(Int?.some($0)) }
+        }
+        Toggle("Also run a recording made on the switcher", isOn: Binding(
+            get: { s.keyRepair.controlNumber != nil },
+            set: { s.keyRepair.controlNumber = $0 ? 1 : nil }))
+        if let number = s.keyRepair.controlNumber {
+            Stepper("Bank \(s.keyRepair.controlBank)", value: $s.keyRepair.controlBank, in: KeyRepairConfig.banks)
+            Stepper("Custom control \(number)", value: Binding(
+                get: { number }, set: { s.keyRepair.controlNumber = $0 }), in: KeyRepairConfig.controls)
+        }
+        tryButton
     }
 }
 
@@ -939,7 +1063,7 @@ struct AutomationSetup: View {
                 Button("Open Service connection setup") { openWindow(id: "service") }
                 Picker("Worship lyrics keyer (optional)", selection: $cue.worshipKeyer) {
                     Text("Don't change keyers").tag(Int?.none)
-                    ForEach(1...4, id: \.self) { Text("Key \($0)").tag(Int?.some($0)) }
+                    ForEach(model.switcher.make.keys, id: \.self) { Text(model.switcher.make.keyName($0)).tag(Int?.some($0)) }
                 }
                 if let status = model.proPresenterStatus {
                     Text(status).font(.callout).foregroundStyle(Palette.muted)
@@ -1021,7 +1145,7 @@ struct HelpPage: View {
                 help("Shots and framing", "Setup → Camera jobs: for each part of the service, a following camera has a shot (Headshot, Close = chest up, Medium = waist up, Cowboy = mid-thigh up, Full = head to toe, or Wide), a headroom choice and where the person sits. Spotter finds the person's neck, shoulders and hips, so “waist up” really cuts at the waist. Automatic placement leaves room on the side they're facing once they've faced that way for a couple of seconds. Use Close sparingly, for singers and speakers.")
                 help("People who move around", "The shot you choose is the tightest Spotter will go. If the person paces or walks across the stage, Spotter widens the shot by one size, or three if they keep roaming, so they stay comfortably in it, then eases back in once they've settled for a while. Every move eases in and out gently, like a good operator on the joystick.")
                 help("Learn mode", "Press Learn at the top before a service and turn on “Watch the operators”. Spotter keeps its hands off every camera and the switcher, and notes how the volunteers run them, with pictures. Keep pressing the service moments as usual, so it knows which part of the service each shot belongs to. Turn it off afterwards (it also stops after 4 hours): Spotter writes two reports, a direct one for leaders and a gentle one to share with volunteers, and never names anyone. It learns only from the good choices: with “Let Spotter change framing and timing” on, it updates the shot, headroom and placement of cameras set to follow, and the worship hold time, each with Undo. The shots the operators kept coming back to show as shot styles, with Save as shot or Save as move. “Learn quietly” also learns whenever a camera is run by hand during a normal service.")
-                help("Finding cameras and switchers", "Setup → Cameras → Find devices looks around your network and lists the cameras and the Ross switcher it finds. Press Add on one and Spotter connects it, trying the makers' factory logins so it works even if no password has been set. If a camera is still on its factory password, Spotter shows an orange note (and tells Claude) so the church knows it can be changed — it keeps working either way. Spotter also has a quiet look each time it starts; you can turn that off. Claude can do all of this too: ask it to find devices and add one.")
+                help("Finding cameras and switchers", "Setup → Cameras → Find devices looks around your network and lists the cameras and the switcher (Ross or ATEM) it finds. Press Add on one and Spotter connects it, trying the makers' factory logins so it works even if no password has been set. If a camera is still on its factory password, Spotter shows an orange note (and tells Claude) so the church knows it can be changed — it keeps working either way. Spotter also has a quiet look each time it starts; you can turn that off. Claude can do all of this too: ask it to find devices and add one.")
                 help("When a camera is on air", "If a camera is on the screen, Spotter only makes small, slow corrections and never jumps to another shot. Shot changes wait until the camera is off air.")
                 help("Joysticks still work", "If someone moves a camera with the joystick, Spotter notices and leaves that camera alone for a few seconds. “Pause this camera” stops Spotter on it until you press “Let Spotter drive”. The “Hands Off” mode lets go of every camera.")
                 help("Seeing the cameras", "The cameras resize to fit the window. To look at one camera big, pick it along the top (next to Setup) or click the arrows in its corner; the others stay small down the side. “All cameras” or Esc goes back.")

@@ -84,7 +84,8 @@ extension AppModel {
             cameraName: cam.name, isPractice: cam.kind == .practice, cameraIsLive: snap?.onAir ?? false,
             liveCameras: live, rehearsal: rehearsal, joystickActive: snap?.manualControl ?? false,
             phoneSteering: nudgeWatch.steering.contains(cam.id),
-            controlProblem: snap == nil ? "it isn't connected" : snap?.controlProblem))
+            controlProblem: snap == nil ? "it isn't connected" : snap?.controlProblem,
+            switcherLost: switcherLost))
     }
 
     // MARK: Looking and aiming
@@ -382,17 +383,34 @@ extension AppModel {
 
     private func switcherSettings() -> [String: Any] {
         let s = settings.switcher
-        return ["on": s.enabled, "address": s.host, "control_port": s.port, "tally_port": s.tallyPort,
+        var repair: [String: Any] = ["on": s.keyRepair.enabled, "key": s.keyRepair.key]
+        var out: [String: Any] = [:]
+        switch s.make {
+        case .ross:
+            out["tally_port"] = s.tallyPort
+            repair["blend"] = s.keyRepair.blend.rawValue
+            repair["lyrics_input"] = s.keyRepair.input ?? 0
+            repair["recording_bank"] = s.keyRepair.controlBank
+            repair["recording_number"] = s.keyRepair.controlNumber ?? 0
+        case .atem:
+            repair["remembered_look"] = s.keyRepair.atemLook.map(describe) ?? "nothing yet (use remember_now once lyrics look right)"
+            repair["look_now"] = lyricsLookNow(key: s.keyRepair.key).map(describe) ?? "not known"
+            repair["warning"] = lyricsWarning ?? NSNull()
+            out["connected"] = atem?.connected ?? false
+            out["model"] = atem?.model ?? ""
+            out["keys_it_has"] = (atem?.keys ?? []).map { ["key": $0, "name": s.make.keyName($0)] as [String: Any] }
+            out["sources_for_buttons"] = (atem?.choices ?? []).map { ["source": $0.source, "name": $0.name] }
+        }
+        out.merge(["switcher_make": s.make.rawValue, "on": s.enabled, "address": s.host, "control_port": s.port,
                 "program_me": s.me, "smooth_mix": s.smoothTakes, "mix_seconds": Double(s.transitionFrames) / 30,
                 "slower_mix_in_worship_and_prayer": s.modeBasedTransitions,
                 "auto_switch_worship": s.autoSwitchWorship, "auto_switch_invitation": s.autoSwitchInvitation,
                 "hold_cameras_while_input_live": s.holdCamerasOnInput ?? 0, "lower_third_key": s.lowerThirdKey ?? 0,
                 "extra_buttons": s.extraSources.map { ["name": $0.name, "source": $0.source] },
                 "key_buttons": s.extraKeys.map { ["name": $0.name, "key": $0.keyNumber] as [String: Any] },
-                "lyrics_repair": ["on": s.keyRepair.enabled, "key": s.keyRepair.key, "blend": s.keyRepair.blend.rawValue,
-                                  "lyrics_input": s.keyRepair.input ?? 0, "recording_bank": s.keyRepair.controlBank,
-                                  "recording_number": s.keyRepair.controlNumber ?? 0] as [String: Any],
-                "problem": switcherMessage ?? NSNull()]
+                "lyrics_repair": repair,
+                "problem": switcherTrouble ?? NSNull()]) { $1 }
+        return out
     }
 
     private func serviceSettings() -> [String: Any] {

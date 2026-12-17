@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.19.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.20.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -96,7 +96,16 @@ A column covers a family of cameras. The reports below say exactly which model w
 
 ## Switchers
 
-Spotter runs a Ross Carbonite over RossTalk, with TSL 3.1 tally.
+| Make | Models | Status | Control | Notes |
+| --- | --- | --- | --- | --- |
+| Ross | Carbonite Solo, other Carbonites | 1 of 10 checks confirmed | RossTalk, with TSL 3.1 tally | Tally is set up on the switcher. |
+| Blackmagic | ATEM Mini, Mini Pro and Mini Extreme (and ISO) | Not tested yet | The ATEM's own network protocol | Needs its network port connected, not only USB. |
+| Blackmagic | Other ATEMs: Television Studio, Constellation, 1, 2 and 4 M/E | Not tested yet | Same | Spotter reads the first four downstream keys. |
+
+Blackmagic doesn't publish the ATEM's network protocol. Spotter's side was built from the open-source atem-connection
+library, and checked against recordings of four real ATEMs and a pretend one. That isn't the same as trying it.
+
+### Ross checks
 
 | Check | Carbonite Solo | Other Carbonites |
 |---|:-:|:-:|
@@ -113,7 +122,31 @@ Spotter runs a Ross Carbonite over RossTalk, with TSL 3.1 tally.
 
 ³ The same command Spotter sends, sent by hand.
 
+### ATEM checks
+
+Please try these with no service running.
+
+| # | Check | How to try it | ATEM Mini family | Other ATEMs |
+|---|---|---|:-:|:-:|
+| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ |
+| 2 | Connects, and shows the right model | Setup → Switcher | ⬜ | ⬜ |
+| 3 | Connects while ATEM Software Control and the panel are in use too | Same place | ⬜ | ⬜ |
+| 4 | Comes back by itself after the ATEM restarts | Turn the ATEM off and on | ⬜ | ⬜ |
+| 5 | Shows which camera is live, whoever changes it | Change cameras on the ATEM itself | ⬜ | ⬜ |
+| 6 | Puts a camera on the screen, with a smooth mix and a straight cut | The big buttons | ⬜ | ⬜ |
+| 7 | A smooth mix takes about as long as you set | Setup → Switcher → Mix length, 1 second | ⬜ | ⬜ |
+| 8 | Fades an upstream key (Key 1 to 4) on and off, and a camera change straight after still works | Extra keyers | ⬜ | ⬜ |
+| 9 | Fades a downstream key on and off | Extra keyers | ⬜ | ⬜ |
+| 10 | The key's button is right after someone uses the ATEM's own buttons | Turn the key on at the ATEM | ⬜ | ⬜ |
+| 11 | **Remember how lyrics look now**, then **Fix Lyrics**, puts a changed key back | Change the key's clip or gain in between | ⬜ | ⬜ |
+| 12 | Warns when the key is changed while lyrics are up | Change it with lyrics on the screen | ⬜ | ⬜ |
+| 13 | Fade to black, and back | The strip on the main window | ⬜ | ⬜ |
+| 14 | Runs a macro, and puts a picture on an output | Setup → Switcher → Other buttons | ⬜ | ⬜ |
+| 15 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ |
+
 ## Sending a report
+
+[Fill in a switcher report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml) for a switcher.
 
 [Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)
 (it needs a free GitHub account). Try things with nobody using the camera, because Spotter may start

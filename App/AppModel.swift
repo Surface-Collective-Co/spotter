@@ -23,10 +23,10 @@ final class OnAirState: @unchecked Sendable {
     func setRecoveryInputs(_ inputs: Set<Int>) { lock.withLock { recoveryInputs = inputs } }
     func holdsForRecovery(_ input: Int) -> Bool { lock.withLock { recoveryInputs.contains(input) } }
     var tally: TallyBoard { lock.withLock { tallyBoard } }
-    func resetSwitcher() {
+    func resetSwitcher(inputs: ClosedRange<Int>) {
         lock.withLock {
             takenInput = nil
-            tallyBoard = TallyBoard()
+            tallyBoard = TallyBoard(inputs: inputs)
             transitioningInputs.removeAll()
             protectionExpiresAt = 0
         }
@@ -75,7 +75,7 @@ struct DriveWish: Equatable {
 final class AppModel {
     private(set) var settings: SpotterSettings
     private(set) var snapshots: [UUID: OperatorSnapshot] = [:]
-    private(set) var switcherMessage: String?
+    var switcherMessage: String?
     private(set) var isSendingSwitcherCommand = false
     private(set) var findingStream: Set<UUID> = []
     private(set) var findResults: [UUID: String] = [:]
@@ -90,6 +90,11 @@ final class AppModel {
     private(set) var autoSwitchCountdown: Int?
     private(set) var lowerThirdOn = false
     private(set) var activeKeys: Set<Int> = []
+    /// How the connection to an ATEM is going; nil with any other switcher.
+    var atem: AtemStatus?
+    /// Someone changed the lyrics key while lyrics were on the screen.
+    var lyricsWarning: String?
+    @ObservationIgnored var lyricsWrongSince: Double?
     private(set) var timeline: [ServiceEvent] = []
     private(set) var rehearsal = false
     private(set) var autoArmed = false
@@ -208,7 +213,7 @@ final class AppModel {
     @ObservationIgnored var programStartedAt = Date.distantPast
     @ObservationIgnored var programLoggedPosition: PTZPosition?
     @ObservationIgnored var programTicks = 0
-    @ObservationIgnored private var ross: RossTalkClient?
+    @ObservationIgnored private(set) var link: (any SwitcherLink)?
     @ObservationIgnored let onAir = OnAirState()
     @ObservationIgnored private var refreshTimer: Timer?
     @ObservationIgnored private var autoDirector = AutoDirector()
@@ -274,6 +279,12 @@ final class AppModel {
         companionServer?.stop()
         relayTunnel?.stop()
         programSource?.stop()
+        // An ATEM key that's still fading gives the panel its next transition back first.
+        if let atem = link as? AtemClient {
+            let done = DispatchSemaphore(value: 0)
+            Task.detached { await atem.close(); done.signal() }
+            _ = done.wait(timeout: .now() + 4)
+        }
     }
 
     private func refresh() {
@@ -294,6 +305,7 @@ final class AppModel {
             lastReceivedTally = true
             lastProgramInputs = Set(tally.programInputs)
         }
+        updateAtem()
         updateRecovery(s)
         stopQuietNudges()
         applyPendingLyricsKey()
@@ -326,7 +338,7 @@ final class AppModel {
         }
         autoDirector.holdSeconds = Double(min(90, max(5, settings.worshipHoldSeconds)))
         let canAutoTake = autoArmed && settings.switcher.autoSwitchModes.contains(settings.mode) && !rehearsal && !recoveryNeeded && tallyIsReceiving
-            && !isLearningService && programCameraCount == 1 && !isSendingSwitcherCommand && ross != nil
+            && !isLearningService && programCameraCount == 1 && !isSendingSwitcherCommand && link != nil
         let decision = autoDirector.step(now: ProcessInfo.processInfo.systemUptime, mode: settings.mode,
                                          autoTakeEnabled: canAutoTake,
                                          autoTakeModes: settings.switcher.autoSwitchModes, candidates: candidates)
@@ -365,7 +377,7 @@ final class AppModel {
         if m == .manual || learnSession?.kind == .service {
             pendingLyricsKey = nil
         } else if previous != m, (previous == .worship || m == .worship),
-                  let key = cueSync.worshipKeyer, (1...4).contains(key) {
+                  let key = cueSync.worshipKeyer, switcher.make.keys.contains(key) {
             pendingLyricsKey = (key, m == .worship, ProcessInfo.processInfo.systemUptime + 3)
             applyPendingLyricsKey()
         }
@@ -382,7 +394,7 @@ final class AppModel {
             record("Skipped the worship lyrics key because the switcher was busy or unavailable")
             return
         }
-        guard rehearsal || (ross != nil && !isSendingSwitcherCommand) else { return }
+        guard rehearsal || (link != nil && !isSendingSwitcherCommand) else { return }
         pendingLyricsKey = nil
         setKey(pending.key, show: pending.show)
     }
@@ -709,7 +721,7 @@ final class AppModel {
         scanningNetwork = true
         lastScanRange = range
         lastScanNote = "Looking through \(hosts.count) addresses on your network…"
-        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector()).scan(hosts: hosts)
+        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber()).scan(hosts: hosts)
         scanningNetwork = false
         discoveredDevices = found
         let fresh = found.filter { !alreadyAdded($0) }.count
@@ -742,8 +754,9 @@ final class AppModel {
             return "Added \(cam.name) at \(d.host) and looking for its video and login now."
         case .switcher:
             var s = settings.switcher
+            s.use(d.switcherMake ?? .ross)
             s.host = d.host
-            s.port = d.controlPort ?? Int(RossTalk.defaultPort)
+            s.port = d.controlPort ?? s.make.defaultPort
             s.enabled = true
             updateSwitcher(s)
             return "Set the switcher to \(d.host) and turned it on."
@@ -847,7 +860,7 @@ final class AppModel {
     func updateSwitcher(_ s: SwitcherConfig) {
         let restart = s.host != settings.switcher.host || s.port != settings.switcher.port
             || s.tallyPort != settings.switcher.tallyPort || s.enabled != settings.switcher.enabled
-            || s.me != settings.switcher.me
+            || s.me != settings.switcher.me || s.make != settings.switcher.make
         settings.switcher = s
         if !s.autoSwitchModes.contains(settings.mode) { autoArmed = false }
         onAir.setHoldInput(s.holdCamerasOnInput)
@@ -858,11 +871,11 @@ final class AppModel {
     private func restartSwitcher() {
         tslListener?.stop()
         tslListener = nil
-        if let previous = ross { Task { await previous.close() } }
-        ross = nil
+        if let previous = link { Task { await previous.close() } }
+        link = nil
         cancelKeyRepair()
         lyricsWatch = LyricsWatch()
-        onAir.resetSwitcher()
+        onAir.resetSwitcher(inputs: settings.switcher.make.inputs)
         pendingLyricsKey = nil
         lastReceivedTally = false
         lastProgramInputs = []
@@ -876,10 +889,18 @@ final class AppModel {
         let s = settings.switcher
         onAir.setHoldInput(s.holdCamerasOnInput)
         guard s.enabled else { return }
-        let l = TSLListener(port: UInt16(clamping: s.tallyPort), board: tally)
-        l.start()
-        tslListener = l
-        if !s.host.isEmpty { ross = RossTalkClient(host: s.host, port: UInt16(clamping: s.port)) }
+        switch s.make {
+        case .ross:
+            let l = TSLListener(port: UInt16(clamping: s.tallyPort), board: tally)
+            l.start()
+            tslListener = l
+            if !s.host.isEmpty { link = RossLink(host: s.host, port: UInt16(clamping: s.port), me: s.me) }
+        case .atem:
+            guard !s.host.isEmpty else { return }
+            let client = AtemClient(host: s.host, port: UInt16(clamping: s.port), me: s.me, board: tally)
+            link = client
+            Task { await client.start() }
+        }
     }
 
     var tallyProblem: String? { tslListener?.problem }
@@ -893,12 +914,12 @@ final class AppModel {
     }
 
     func isOnProgram(_ source: String) -> Bool {
-        guard let n = RossTalk.inputNumber(source) else { return false }
+        guard let n = switcher.make.tallyNumber(source) else { return false }
         return onAir.isOnProgram(n)
     }
 
     func isOnPreview(_ source: String) -> Bool {
-        guard let n = RossTalk.inputNumber(source), tally.isReceiving() else { return false }
+        guard let n = switcher.make.tallyNumber(source), tally.isReceiving() else { return false }
         return tally.isOnPreview(input: n)
     }
 
@@ -952,42 +973,43 @@ final class AppModel {
     /// "Show this on the screen": one tap, smooth mix or cut (or runs CC / MEM / AUX).
     func take(_ source: String) {
         let s = settings.switcher
-        if let special = RossTalk.specialCommands(for: source, defaultME: s.me) {
-            send(special)
+        if s.make.runsCommand(source) {
+            send([.run(source: source)])
             return
         }
-        let frames = RossTalk.transitionFrames(for: settings.mode, defaultFrames: s.transitionFrames,
-                                               modeBased: s.modeBasedTransitions)
-        var lines: [String] = []
-        if s.smoothTakes {
-            if s.modeBasedTransitions && (settings.mode == .worship || settings.mode == .prayer) {
-                lines.append(RossTalk.transitionDissolve(me: s.me))
-            }
-            lines.append(RossTalk.transitionRate(me: s.me, frames: frames))
-        }
-        lines += RossTalk.take(me: s.me, source: source, smooth: s.smoothTakes)
-        sendTake(lines, input: RossTalk.inputNumber(source), mixFrames: s.smoothTakes ? frames : nil)
+        let frames = mixFrames
+        let dissolve = s.modeBasedTransitions && (settings.mode == .worship || settings.mode == .prayer)
+        sendTake(.take(source: source, mix: s.smoothTakes ? .init(frames: frames, dissolve: dissolve) : nil),
+                 input: s.make.tallyNumber(source), mixFrames: s.smoothTakes ? frames : nil)
+    }
+
+    /// How long a smooth mix takes in this part of the service.
+    private var mixFrames: Int {
+        RossTalk.transitionFrames(for: settings.mode, defaultFrames: settings.switcher.transitionFrames,
+                                  modeBased: settings.switcher.modeBasedTransitions)
     }
 
     /// Put a source on the preview (next) bus without taking it live.
     func preview(_ source: String) {
-        guard RossTalk.specialCommands(for: source, defaultME: settings.switcher.me) == nil else { return }
-        send([RossTalk.preset(me: settings.switcher.me, source: source)])
+        guard !switcher.make.runsCommand(source) else { return }
+        send([.preview(source: source)])
     }
 
     /// Run a transition (auto mix or cut) between the current program and preview sources.
     func transitionNext() {
-        let s = settings.switcher
-        let frames = RossTalk.transitionFrames(for: settings.mode, defaultFrames: s.transitionFrames,
-                                               modeBased: s.modeBasedTransitions)
-        var lines: [String] = []
-        if s.smoothTakes { lines.append(RossTalk.transitionRate(me: s.me, frames: frames)) }
-        lines.append(s.smoothTakes ? RossTalk.auto(me: s.me) : RossTalk.cut(me: s.me))
-        let preview = tally.isReceiving() ? tally.previewInputs : []
-        sendTake(lines, input: preview.count == 1 ? preview.first : nil, mixFrames: s.smoothTakes ? frames : nil)
+        mixToNext(frames: settings.switcher.smoothTakes ? mixFrames : nil)
     }
 
-    func fadeToBlack() { send([RossTalk.fadeToBlack]) }
+    private func mixToNext(frames: Int?) {
+        let preview = tally.isReceiving() ? tally.previewInputs : []
+        sendTake(.transition(frames: frames), input: preview.count == 1 ? preview.first : nil, mixFrames: frames)
+    }
+
+    func fadeToBlack() { send([.fadeToBlack]) }
+
+    /// The ATEM was connected and stopped answering, so what's live is only a guess: Claude and the
+    /// room survey move nothing.
+    var switcherLost: Bool { switcher.enabled && switcher.make == .atem && lastReceivedTally && !tally.isReceiving() }
 
     func toggleLowerThird() {
         guard let k = settings.switcher.lowerThirdKey else { return }
@@ -999,14 +1021,17 @@ final class AppModel {
     }
 
     func setKey(_ keyNumber: Int, show: Bool) {
-        let me = settings.switcher.me
+        guard switcher.make.keys.contains(keyNumber) else {
+            switcherMessage = "A \(switcher.make.shortName) has no key \(keyNumber)."
+            return
+        }
         let repair = settings.switcher.keyRepair
         if keyNumber == repair.key {
             // Lyrics go on only after the key has been put right, so nobody sees it wrong.
             if show && repair.enabled { runKeyRepair(thenShow: keyNumber); return }
             cancelKeyRepair()
         }
-        send([show ? RossTalk.keyAutoOn(me: me, key: keyNumber) : RossTalk.keyAutoOff(me: me, key: keyNumber)], onSent: {
+        send([.key(keyNumber, on: show, frames: switcher.transitionFrames)], onSent: {
             self.markKey(keyNumber, on: show)
         })
     }
@@ -1016,18 +1041,25 @@ final class AppModel {
         if keyNumber == settings.switcher.lowerThirdKey { lowerThirdOn = on }
     }
 
+    /// The keys an ATEM says are on, whoever turned them on.
+    func setActiveKeys(_ on: Set<Int>) {
+        guard on != activeKeys else { return }
+        activeKeys = on
+        lowerThirdOn = settings.switcher.lowerThirdKey.map(on.contains) ?? false
+    }
+
     static func parseCustomControl(_ source: String) -> (bank: Int, number: Int)? {
         let parts = source.uppercased().split(separator: ":")
         guard parts.count == 3, parts[0] == "CC", let bank = Int(parts[1]), let num = Int(parts[2]) else { return nil }
         return (bank, num)
     }
 
-    private func sendTake(_ lines: [String], input: Int?, mixFrames: Int?) {
+    private func sendTake(_ action: SwitcherAction, input: Int?, mixFrames: Int?) {
         let duration = mixFrames.map { Double(max(0, $0)) / 24 + 1 } ?? 1
         var protected = Set(tally.isReceiving() ? tally.programInputs : [])
         if let previous = onAir.taken { protected.insert(previous) }
         if let input { protected.insert(input) }
-        send(lines, beforeSend: {
+        send([action], beforeSend: {
             self.onAir.protectTransition(protected, for: duration + 3)
         }) {
             self.onAir.setTaken(input)
@@ -1035,49 +1067,54 @@ final class AppModel {
         }
     }
 
-    private func send(_ lines: [String], beforeSend: () -> Void = {}, onSent: @escaping () -> Void = {}) {
+    private func send(_ actions: [SwitcherAction], beforeSend: () -> Void = {}, onSent: @escaping () -> Void = {}) {
         if rehearsal {
-            record("Rehearsal switcher action: " + lines.joined(separator: " · "))
+            record("Rehearsal switcher action: " + switcher.make.describe(actions, me: switcher.me))
             return
         }
-        guard let ross else { switcherMessage = "Set up the switcher's address first (Setup → Switcher)."; return }
+        guard let link else { switcherMessage = "Set up the switcher's address first (Setup → Switcher)."; return }
         guard !isSendingSwitcherCommand else { return }
         isSendingSwitcherCommand = true
         switcherMessage = nil
         beforeSend()
         Task {
-            defer { if self.ross === ross { isSendingSwitcherCommand = false } }
+            defer { if self.link === link { isSendingSwitcherCommand = false } }
             do {
-                try await ross.send(lines)
-                if self.ross === ross { onSent() }
+                try await link.send(actions)
+                if self.link === link { onSent() }
             } catch {
-                let message = await ross.lastError ?? "Couldn't reach the switcher."
-                if self.ross === ross { switcherMessage = message }
+                let message = await link.lastError ?? "Couldn't reach the switcher."
+                if self.link === link { switcherMessage = message }
             }
         }
     }
 
-    func sendWhenRehearsing(_ lines: [String]) { send(lines) }
+    func sendWhenRehearsing(_ actions: [SwitcherAction]) { send(actions) }
 
     /// Sends once the switcher is free, so a repair never blocks (or is blocked by) a camera
     /// change. False if it was cancelled, couldn't be sent, or the switcher stayed busy.
-    func sendWhenFree(_ lines: [String]) async -> Bool {
-        guard let ross else { switcherMessage = "Set up the switcher's address first (Setup → Switcher)."; return false }
+    func sendWhenFree(_ actions: [SwitcherAction]) async -> Bool {
+        guard let link else { switcherMessage = "Set up the switcher's address first (Setup → Switcher)."; return false }
         let giveUp = ProcessInfo.processInfo.systemUptime + 3
         while isSendingSwitcherCommand {
-            guard !Task.isCancelled, self.ross === ross, ProcessInfo.processInfo.systemUptime < giveUp else { return false }
+            guard !Task.isCancelled, self.link === link else { return false }
+            guard ProcessInfo.processInfo.systemUptime < giveUp else {
+                if switcher.make == .atem { switcherMessage = AtemError.busy.errorDescription }
+                return false
+            }
             try? await Task.sleep(for: .milliseconds(30))
         }
-        guard !Task.isCancelled, !rehearsal, self.ross === ross else { return false }
+        guard !Task.isCancelled, !rehearsal, self.link === link else { return false }
         isSendingSwitcherCommand = true
         switcherMessage = nil
-        defer { if self.ross === ross { isSendingSwitcherCommand = false } }
+        defer { if self.link === link { isSendingSwitcherCommand = false } }
         do {
-            try await ross.send(lines)
-            return self.ross === ross
+            try await link.send(actions)
+            return self.link === link
         } catch {
-            let message = await ross.lastError ?? "Couldn't reach the switcher."
-            if self.ross === ross { switcherMessage = message }
+            if Task.isCancelled { return false }  // called off, so nothing went wrong
+            let message = await link.lastError ?? "Couldn't reach the switcher."
+            if self.link === link { switcherMessage = message }
             return false
         }
     }
@@ -1173,12 +1210,7 @@ final class AppModel {
             cutToNext()
             return (true, "{\"ok\":true}")
         case .auto:
-            let s = settings.switcher
-            let frames = RossTalk.transitionFrames(for: settings.mode, defaultFrames: s.transitionFrames,
-                                                   modeBased: s.modeBasedTransitions)
-            let preview = tally.isReceiving() ? tally.previewInputs : []
-            sendTake([RossTalk.transitionRate(me: s.me, frames: frames), RossTalk.auto(me: s.me)],
-                     input: preview.count == 1 ? preview.first : nil, mixFrames: frames)
+            mixToNext(frames: mixFrames)
             return (true, "{\"ok\":true}")
         case .fadeToBlack:
             fadeToBlack()
@@ -1193,6 +1225,7 @@ final class AppModel {
             }
             return (true, "{\"ok\":true,\"autoSwitchWorship\":\(autoArmed)}")
         case .key(let k, let on):
+            guard switcher.make.keys.contains(k) else { return (false, "{\"ok\":false,\"error\":\"there is no key \(k)\"}") }
             if let on {
                 setKey(k, show: on)
             } else {
@@ -1405,8 +1438,7 @@ final class AppModel {
 
     /// Cut straight to whatever is on preview.
     func cutToNext() {
-        let preview = tally.isReceiving() ? tally.previewInputs : []
-        sendTake([RossTalk.cut(me: settings.switcher.me)], input: preview.count == 1 ? preview.first : nil, mixFrames: nil)
+        mixToNext(frames: nil)
     }
 
     func restartCompanion() {
@@ -1469,7 +1501,7 @@ final class AppModel {
     var canArmAuto: Bool {
         settings.switcher.autoSwitchModes.contains(mode) && !rehearsal && !recoveryNeeded && tallyIsReceiving
             && learnSession?.kind != .service
-            && programCameraCount == 1 && ross != nil
+            && programCameraCount == 1 && link != nil
     }
 
     func setAutoArmed(_ armed: Bool) {
@@ -1493,18 +1525,18 @@ final class AppModel {
     }
 
     func rehearsePreview(_ id: UUID) async -> String {
-        guard !rehearsal, let input = camera(id)?.switcherInput, let ross else {
+        guard !rehearsal, let input = camera(id)?.switcherInput, let link else {
             return "Enable the switcher and assign this camera an input."
         }
         guard !isSendingSwitcherCommand else { return "Wait for the current switcher command." }
         isSendingSwitcherCommand = true
-        defer { if self.ross === ross { isSendingSwitcherCommand = false } }
+        defer { if self.link === link { isSendingSwitcherCommand = false } }
         let board = tally
         let started = ProcessInfo.processInfo.systemUptime
         do {
-            try await ross.send(RossTalk.preset(me: switcher.me, source: RossTalk.input(input)))
+            try await link.send([.preview(source: RossTalk.input(input))])
             for _ in 0..<30 {
-                guard self.ross === ross, !rehearsal else { return "The switcher setup changed during the check." }
+                guard self.link === link, !rehearsal else { return "The switcher setup changed during the check." }
                 if board.hasReportedPreview(input: input, since: started) {
                     record("Preview tally verified for input \(input)")
                     return "Preview tally confirmed"

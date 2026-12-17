@@ -38,6 +38,28 @@ Marshall units: 160 per degree, zoom 0…0x4000. None of this has been tried on 
 A new camera's make is worked out by asking where it points in each make's way (`CameraDetector`);
 nothing moves. AV-2000 models answer like a Marshall, so their video path tells them apart.
 
+## Switchers
+The app asks for a `SwitcherAction` (take, preview, key on, repair the lyrics key, ...) and a `SwitcherLink`
+turns it into what that make understands. Both feed the same `TallyBoard`.
+
+## Blackmagic ATEM
+- UDP 9910, the protocol ATEM Software Control uses. Blackmagic doesn't publish it; layouts follow the MIT-licensed
+  atem-connection library. `AtemTests` decodes recordings of real switchers (`Tests/SpotterCoreTests/AtemRecordings`).
+- `AtemClient` stays connected: hello, acknowledge every packet, resend after 0.1 s, give up after 5 s of silence, and
+  reconnect by itself. Commands only count as sent once the ATEM acknowledges them. `InCm` ends the first full report.
+- A take is `CPvI`, `CTTp` (background only, mix style), `CTMx`, `DAut` in one packet, or `DCut` for a cut. Setting the
+  background only matters: a key left chosen on the panel would otherwise flip with the camera.
+- Keys 1-4 are upstream. `CKOn` can only cut them, so to fade one Spotter chooses only that key for the next transition,
+  runs it, then puts the choice, style and rate back (also after a reconnect). Commands take turns, so a camera
+  change waits. During someone else's transition the key is cut on instead. If the choice can't go back yet (a held T-bar, a lost
+  connection), it goes back as soon as it can, and closing waits for it. Keys 5-8 are downstream 1-4: `DDsA`.
+- The ATEM acknowledges a command before it reports the result, so a command keeps its turn until the report is in.
+  "Mix" or "Cut" during a mix is refused, never queued: afterwards the next picture is the old one.
+- If the ATEM drops out, nobody knows what's live, so Claude and the room survey move no camera (`switcherLost`).
+- Tally: program from `TlSr` (it includes what keys show) plus the chosen M/E's own program; preview from `PrvI`.
+- Lyrics: `AtemKeyLook` holds the key's type, sources, luma or chroma settings and mask. A repair sends only what
+  differs and waits for the ATEM to report it back.
+
 ## Ross Carbonite
 - RossTalk: TCP 7788, CR/LF, case sensitive. Spotter uses `XPT ME:n:PST:IN:x` then `MEAUTO ME:n`
   (smooth) or `MECUT ME:n` (cut), `TRANSRATE`, `FTB`, `KEYAUTOON/OFF`.

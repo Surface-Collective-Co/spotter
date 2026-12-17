@@ -21,11 +21,13 @@ extension AppModel {
                 var s = settings.switcher
                 var said = try ConnectorEdits.switcher(&s, a)
                 let pull = a.bool("pull_input_names") == true
-                guard !said.isEmpty || pull else { throw EditProblem("Say what to change.") }
+                let remember = a.object("lyrics_repair")?.bool("remember_now") == true
+                guard !said.isEmpty || pull || remember else { throw EditProblem("Say what to change.") }
                 if s != settings.switcher { updateSwitcher(s) }
+                if remember { said.append(try await rememberLyricsForClaude()) }
                 if pull {
                     let n = discoverSwitcherInputs()
-                    said.append(n == 0 ? "no new input names from the switcher (is tally coming in?)" : "\(n) buttons added or renamed from the switcher's input names")
+                    said.append(n == 0 ? "no new input names from the switcher (is it connected, with tally coming in?)" : "\(n) buttons added or renamed from the switcher's input names")
                 }
                 return .text("Switcher: " + said.joined(separator: "; ") + ". Saved.")
             case "change_service_settings": return try changeServiceSettingsForClaude(a)
@@ -101,6 +103,18 @@ extension AppModel {
                         : "Rehearsal is off: Spotter is running the cameras and the switcher for real.")
     }
 
+    private func rememberLyricsForClaude() async throws -> String {
+        for _ in 0..<30 where atemNow?.connected != true { try? await Task.sleep(for: .milliseconds(100)) }
+        guard let look = lyricsLookNow(key: switcher.keyRepair.key) else {
+            throw EditProblem("Spotter isn't connected to the ATEM, or it has no \(switcher.make.keyName(switcher.keyRepair.key).lowercased()), so there's nothing to remember yet. Any other changes were saved.")
+        }
+        var s = settings.switcher
+        s.keyRepair.atemLook = look
+        updateSwitcher(s)
+        return "remembered how lyrics look now (\(describe(look)))"
+            + (look.coversEverything ? "" : "; this kind of key has more settings than Spotter can put back")
+    }
+
     private func switcherButton(_ v: String?) throws -> SwitcherButtonConfig {
         guard let v, !v.isEmpty else { throw EditProblem("Say which source (a camera or switcher button name).") }
         let buttons = switcherButtons
@@ -112,7 +126,7 @@ extension AppModel {
             return b
         }
         if let b = buttons.first(where: { $0.source.caseInsensitiveCompare(v) == .orderedSame }) { return b }
-        if RossTalk.inputNumber(v.uppercased()) != nil { return SwitcherButtonConfig(name: v.uppercased(), source: v.uppercased()) }
+        if settings.switcher.make.tallyNumber(v.uppercased()) != nil { return SwitcherButtonConfig(name: v.uppercased(), source: v.uppercased()) }
         throw EditProblem("There's no switcher button called “\(v)”. Buttons: \(buttons.map(\.name).joined(separator: ", ")).")
     }
 
@@ -125,11 +139,14 @@ extension AppModel {
     /// Waits a moment for the switcher to answer, then says how it went.
     private func switcherOutcome(_ done: String) async -> ToolResult {
         if rehearsal { return .text("Rehearsal is on, so this only went in the timeline: \(done.lowercased())") }
-        for _ in 0..<10 {
+        for _ in 0..<40 {  // an ATEM finishes a change that's going on first
             try? await Task.sleep(nanoseconds: 150_000_000)
             if !isSendingSwitcherCommand && keyTask == nil { break }
         }
         if let problem = switcherMessage { return .error("The switcher didn't take it: \(problem)") }
+        if isSendingSwitcherCommand || keyTask != nil {
+            return .error("The switcher hasn't answered yet, so it may or may not have happened. Look at get_spotter before trying again.")
+        }
         return .text(done)
     }
 
@@ -147,7 +164,7 @@ extension AppModel {
         case "get_ready":
             try switcherReady()
             let b = try switcherButton(a.string("source"))
-            guard RossTalk.specialCommands(for: b.source, defaultME: settings.switcher.me) == nil else {
+            guard !settings.switcher.make.runsCommand(b.source) else {
                 throw EditProblem("“\(b.name)” runs a switcher command, so it can't go on preview. Use show.")
             }
             preview(b.source)
@@ -169,7 +186,9 @@ extension AppModel {
             try switcherReady()
             guard fixLyricsTitle != nil else { throw EditProblem("Lyrics repair is off. Turn it on with change_switcher lyrics_repair {on: true}.") }
             fixLyrics()
-            return await switcherOutcome("The \(switcher.repairedKeyName) key's settings were sent to the switcher again. Spotter can't read them back, so ask the person whether it looks right.")
+            return await switcherOutcome(switcher.make == .atem
+                ? "The \(switcher.repairedKeyName) key is set the way it was remembered, and the ATEM confirmed it."
+                : "The \(switcher.repairedKeyName) key's settings were sent to the switcher again. Spotter can't read them back, so ask the person whether it looks right.")
         case "prepare_backup_shot":
             guard let ref = recoveryShot, let cam = camera(ref.cameraID) else {
                 throw EditProblem("There's no backup shot for \(mode.title). Set one with change_service_settings backup_shot.")
@@ -201,12 +220,12 @@ extension AppModel {
     }
 
     private func keyNumber(_ v: String?) throws -> (number: Int, name: String) {
-        guard let v, !v.isEmpty else { throw EditProblem("Say which key (its button name, or 1-4).") }
+        guard let v, !v.isEmpty else { throw EditProblem("Say which key (its button name, or its number).") }
         let s = settings.switcher
         if let k = s.extraKeys.first(where: { $0.name.caseInsensitiveCompare(v) == .orderedSame }) { return (k.keyNumber, k.name) }
-        if let n = Int(v), (1...4).contains(n) { return (n, "Key \(n)") }
+        if let n = Int(v), s.make.keys.contains(n) { return (n, s.make.keyName(n)) }
         if v.lowercased().contains("lower"), let n = s.lowerThirdKey { return (n, "Lower thirds") }
-        throw EditProblem("There's no key called “\(v)”. Keys: " + (s.extraKeys.map(\.name) + (s.lowerThirdKey == nil ? [] : ["Lower thirds"])).joined(separator: ", ") + ", or 1-4.")
+        throw EditProblem("There's no key called “\(v)”. Keys: " + (s.extraKeys.map(\.name) + (s.lowerThirdKey == nil ? [] : ["Lower thirds"])).joined(separator: ", ") + ", or 1-\(s.make.keys.upperBound).")
     }
 
     private func followPersonForClaude(_ cam: CameraConfig, _ a: ToolArgs) throws -> ToolResult {
@@ -392,7 +411,7 @@ extension AppModel {
         let address = a.string("propresenter_address")
         if let address { said.append(address.isEmpty ? "no ProPresenter" : "ProPresenter at \(address)") }
         var cues = settings.cueSync
-        said += try ConnectorEdits.cueSync(&cues, a)
+        said += try ConnectorEdits.cueSync(&cues, a, keys: settings.switcher.make.keys)
         var feed = settings.programFeed
         said += try ConnectorEdits.programFeed(&feed, a)
         var remote = settings.remoteControl

@@ -14,6 +14,9 @@ import SpotterCore
 //       [--login name:password]. `watch` takes the same options.
 //   spotter-sim switcher --port 7788 --tally-to 127.0.0.1:5727 [--inputs 4]
 //       A pretend Ross Carbonite: accepts RossTalk and sends TSL 3.1 tally.
+//   spotter-sim atem --port 9910 [--inputs 4] [--lyrics-key 1] [--lose-every 5]
+//       A pretend Blackmagic ATEM. --panel-spoils 10 changes the lyrics settings after 10 seconds, the
+//       way someone at its panel might; --panel-lyrics 12 turns lyrics on and --panel-lyrics-off 20 off.
 //   spotter-sim watch    --rtsp URL --visca-port N [--seconds 20]
 //       Runs Spotter's own follow logic headless against a camera and prints how well it framed.
 //   spotter-sim detect   image.jpg
@@ -41,6 +44,7 @@ func option(_ name: String) -> String? {
 switch args.first {
 case "camera": runCamera()
 case "switcher": runSwitcher()
+case "atem": runAtem()
 case "watch": runWatch()
 case "detect": runDetect()
 case "play-move": runPlayMove()
@@ -50,7 +54,7 @@ case "survey-find": await runSurveyFind()
 case "feed-check": runFeedCheck()
 case "feed-input": runFeedInput()
 default:
-    print("usage: spotter-sim camera|switcher|watch|detect … (see the top of main.swift)")
+    print("usage: spotter-sim camera|switcher|atem|watch|detect … (see the top of main.swift)")
     exit(2)
 }
 

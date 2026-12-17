@@ -16,13 +16,16 @@ public enum MoveSafety {
         public var joystickActive: Bool
         public var phoneSteering: Bool
         public var controlProblem: String?
+        /// The switcher was connected and stopped answering, so nobody knows what's live.
+        public var switcherLost: Bool
 
         public init(cameraName: String, isPractice: Bool = false, cameraIsLive: Bool = false, liveCameras: [String] = [],
                     rehearsal: Bool = false, joystickActive: Bool = false, phoneSteering: Bool = false,
-                    controlProblem: String? = nil) {
+                    controlProblem: String? = nil, switcherLost: Bool = false) {
             self.cameraName = cameraName; self.isPractice = isPractice; self.cameraIsLive = cameraIsLive
             self.liveCameras = liveCameras; self.rehearsal = rehearsal; self.joystickActive = joystickActive
             self.phoneSteering = phoneSteering; self.controlProblem = controlProblem
+            self.switcherLost = switcherLost
         }
     }
 
@@ -38,6 +41,10 @@ public enum MoveSafety {
             return "\(names) \(f.liveCameras.count == 1 ? "is" : "are") live on the screen, so a service may be running "
                 + "and Spotter won't let Claude move any camera. If no service is on, put something else on the screen "
                 + "(for example Slides) and ask again."
+        }
+        if f.switcherLost {
+            return "Spotter lost the switcher, so it can't tell which camera is live and won't let Claude move any. "
+                + "Try again once it's back. If the switcher is off and no service is on, turn off “Use the switcher from Spotter” (Setup → Switcher)."
         }
         if f.rehearsal { return "Rehearsal is on in Spotter, so real cameras stay still." }
         if f.joystickActive { return "Someone is using the joystick on \(f.cameraName). Try again when they've finished." }

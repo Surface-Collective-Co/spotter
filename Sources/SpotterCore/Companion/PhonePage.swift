@@ -120,6 +120,7 @@ public enum PhonePage {
         </div>
         <div id="keysLabel" class="label">Keys</div>
         <div id="keys" class="chips"></div>
+        <div id="lyricsMsg" class="msg hidden"></div>
         <div class="row hidden" id="fixRow" style="margin-top:8px"><button id="fixBtn"></button></div>
         <div class="row" style="margin-top:10px"><button id="ftbBtn" class="warn">Fade to black…</button></div>
         <div id="switcherMsg" class="msg hidden"></div>
@@ -273,6 +274,7 @@ public enum PhonePage {
           $("fixRow").classList.toggle("hidden", !s.fixLyrics);
           $("fixBtn").textContent = s.fixLyrics || "";
           $("fixBtn").onclick = () => act({ action: "fixLyrics" });
+          const warn = $("lyricsMsg"); warn.textContent = s.lyricsWarning || ""; warn.classList.toggle("hidden", !s.lyricsWarning);
           const msg = $("switcherMsg"); msg.textContent = s.switcherMessage || ""; msg.classList.toggle("hidden", !s.switcherMessage);
         }
         renderCameras();

@@ -17,7 +17,7 @@ one-tap control of the switcher.
   has a job in each one.
 - **Follow:** Apple's built-in person detection, a tracker that keeps people's identities steady,
   and framing that eases in and out like a patient operator.
-- **On-air aware:** TSL 3.1 tally from the switcher tells Spotter which camera is live, so it never
+- **On-air aware:** tally from the switcher tells Spotter which camera is live, so it never
   jumps a live shot.
 - **A page for each camera:** a drag joystick, saved shots with pictures, focus, color and brightness
   (locked until someone unlocks them), saved looks, and helpers for a too-bright or soft picture.
@@ -25,8 +25,8 @@ one-tap control of the switcher.
   them doesn't jump, even between different makes.
 - **Natural color:** click something white to take out a tint, and see on a graph whether skin looks natural,
   with one button to fix it. Checked on public portraits of people from light to deep skin.
-- **Easy switcher:** big picture buttons that send RossTalk (smooth mix or cut), and lyrics that get
-  put right if someone changes their key by accident.
+- **Easy switcher:** big picture buttons for a Ross Carbonite or Blackmagic ATEM (smooth mix or cut), and lyrics
+  that get put right if someone changes their key by accident.
 - **Shots and moves:** saved framings, and slow pushes and pans that ease in and out.
 - **Learn mode:** watch how your volunteers run the cameras, get a report, and learn the good parts.
 - **Phone and Claude:** control it from a paired phone, or connect Claude to it.
@@ -41,11 +41,13 @@ one-tap control of the switcher.
 | AViPAS AV-1000 and AV-2000 cameras | Not yet |
 | Canon CR-N and CR-X cameras | Not yet |
 | Other cameras with VISCA over IP and RTSP video | Not yet, but should work |
+| Ross Carbonite switchers | One check confirmed, the rest still open |
+| Blackmagic ATEM switchers | Not yet |
 
-It also runs a Ross Carbonite switcher. Every model, and 30 checks for each:
-[docs/compatibility.md](docs/compatibility.md).
+Every model, with the checks for each: [docs/compatibility.md](docs/compatibility.md).
 
-**Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).**
+**Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**
+(or [tell us about your switcher](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml)).
 It takes about five minutes, and it's how the other boxes get ticked.
 
 ## Get it
@@ -69,7 +71,8 @@ node --test relay/relay.test.mjs   # relay tests
 scripts/e2e.sh clip.mp4     # full loop against the pretend camera (needs ffmpeg + mediamtx)
 ```
 
-`swift run spotter-sim camera` and `swift run spotter-sim switcher` give you a pretend camera and switcher to develop against without any gear.
+`swift run spotter-sim camera`, `swift run spotter-sim switcher` (a Ross) and `swift run spotter-sim atem` give you a pretend
+camera and switchers to develop against without any gear.
 Technical notes are in [docs/how-it-works.md](docs/how-it-works.md); plans in [ROADMAP.md](ROADMAP.md).
 
 ### Reaching Spotter from anywhere (optional)
