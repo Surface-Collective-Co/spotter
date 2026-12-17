@@ -1,0 +1,67 @@
+name: Streaming report
+description: Tell us how Spotter worked with your Blackmagic Web Presenter or Streaming Encoder, good or bad. About ten minutes.
+title: "Streaming report: "
+labels: ["streaming report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is how other churches learn what works. Even one or two checks help.
+
+        Try things **with no service running**, and with a private or unlisted test stream.
+        For an ATEM's own stream, use the switcher report instead.
+        This report is **public**, so please leave out passwords, stream keys, network addresses, church names and pictures of people.
+  - type: input
+    id: model
+    attributes:
+      label: Exact model
+      placeholder: for example Web Presenter HD
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Its software version, if you can find it
+      description: In Blackmagic Streaming Setup.
+      placeholder: for example 3.5
+  - type: input
+    id: spotter
+    attributes:
+      label: Spotter version
+      description: In Spotter, Setup → Help.
+      placeholder: for example 0.23.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      description: Tick what you tried and saw working.
+      options:
+        - label: "1. Find devices finds it (Setup → Cameras → Find devices)"
+        - label: "2. Connects, and shows the right model and streaming service (Setup → Recording)"
+        - label: "3. Go live asks first, then starts the stream, and End stream ends it (Use a private or unlisted test stream)"
+        - label: "4. Shows the truth when someone uses its own buttons (Press On Air and Off on the Web Presenter)"
+        - label: "5. The time live and the speed are about right (Compare with its own screen, or Blackmagic Streaming Setup)"
+        - label: "6. Warns when the stream drops, and says when it's back (Unplug its internet during a test stream, then plug it back in)"
+        - label: "7. Warns when the stream stops and nobody ended it in Spotter (Press Off on the Web Presenter during a test stream)"
+        - label: "8. Stays live when Spotter is closed, and Spotter finds it again (Close Spotter during a test stream, then open it)"
+        - label: "9. Blackmagic Streaming Setup still works while Spotter is connected (Open it on a computer on the same network)"
+        - label: "10. Streams a whole service (A rehearsal to a private stream counts too)"
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt wrong?
+      description: Give the check's number if you can. For example "5, it said 6 Mb/s and the Web Presenter said 9".
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)
+      description: Your video format, where you stream to, or the words Spotter showed when something failed.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no passwords, stream keys, network addresses, church names or pictures of people in this report.
+          required: true

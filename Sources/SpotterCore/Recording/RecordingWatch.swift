@@ -67,6 +67,9 @@ public struct RecordingWatch: Sendable {
     private var connectingSince: Double?
     private var liveSince: Double?
     private var streamSeen = false
+    private var streamWasSlow = false
+    /// What's waiting to go out, in percent, before the internet counts as too slow.
+    static let slowBuffer = 50, verySlowBuffer = 80
 
     public private(set) var warnings: [RecordingWarning] = []
 
@@ -95,6 +98,11 @@ public struct RecordingWatch: Sendable {
 
     /// It's another recorder from now on (a new address), so what the old one did doesn't count.
     public mutating func forget(_ id: String) { memories[id] = nil }
+
+    /// Something else streams from now on.
+    public mutating func forgetStream() {
+        wasLive = false; streamStoppedAt = nil; connectingSince = nil; streamEndExpected = false; streamSeen = false; streamWasSlow = false
+    }
 
     public mutating func expectStreamEnd() { streamEndExpected = true; streamStoppedAt = nil }
     public mutating func streamEndFailed() { streamEndExpected = false }
@@ -207,11 +215,11 @@ public struct RecordingWatch: Sendable {
 
     private mutating func updateStream(_ f: Facts, inService: Bool, now: Double, _ out: inout [RecordingWarning], _ events: inout [String]) {
         guard let s = f.stream else {
-            wasLive = false; streamStoppedAt = nil; connectingSince = nil; streamEndExpected = false; streamSeen = false
+            forgetStream()
             return
         }
         guard s.connected else {
-            if wasLive { out.append(.init(level: .serious, text: "Lost contact with the ATEM, so Spotter can't tell whether you're still live.")) }
+            if wasLive { out.append(.init(level: .serious, text: "Lost contact with the \(s.device), so Spotter can't tell whether you're still live.")) }
             return
         }
         defer { streamSeen = true }
@@ -219,7 +227,7 @@ public struct RecordingWatch: Sendable {
         switch s.phase {
         case .live:
             if !wasLive {
-                liveSince = streamSeen ? now : nil
+                liveSince = s.seconds.map { now - Double($0) } ?? (streamSeen ? now : nil)
                 events.append("Live\(place)")
             } else if connectingSince != nil {
                 events.append("The live stream is back")
@@ -227,6 +235,13 @@ public struct RecordingWatch: Sendable {
             wasLive = true
             streamStoppedAt = nil
             connectingSince = nil
+            let buffer = s.bufferPercent ?? 0
+            if buffer >= Self.slowBuffer {
+                out.append(.init(level: buffer >= Self.verySlowBuffer ? .serious : .notice,
+                                 text: "The internet is too slow for the live stream, so it may freeze for people watching."))
+                if !streamWasSlow { events.append("The internet is too slow for the live stream") }
+            }
+            streamWasSlow = buffer >= Self.slowBuffer
         case .connecting:
             streamStoppedAt = nil
             if connectingSince == nil {
@@ -234,9 +249,9 @@ public struct RecordingWatch: Sendable {
                 if wasLive { events.append("The live stream dropped") }
             }
             if wasLive {
-                out.append(.init(level: .serious, text: "The live stream dropped. The ATEM is trying to reconnect."))
+                out.append(.init(level: .serious, text: "The live stream dropped. The \(s.device) is trying to reconnect."))
             } else if now - (connectingSince ?? now) >= Self.timeToGoLive {
-                out.append(.init(level: .serious, text: "The ATEM still can't reach \(s.service.isEmpty ? "the streaming service" : s.service). Check its internet connection and stream key."))
+                out.append(.init(level: .serious, text: "The \(s.device) still can't reach \(s.service.isEmpty ? "the streaming service" : s.service). Check its internet connection and stream key."))
             }
         case .off, .stopping:
             let wasTrying = connectingSince != nil
@@ -246,17 +261,17 @@ public struct RecordingWatch: Sendable {
                 if !streamEndExpected { streamStoppedAt = now; streamGaveUp = false }
                 wasLive = false
             } else if wasTrying, !streamEndExpected {
-                events.append("The ATEM stopped trying to go live")
+                events.append("The \(s.device) stopped trying to go live")
                 streamStoppedAt = now
                 streamGaveUp = true
             }
             if let at = streamStoppedAt, !inService, now - at >= Self.oldNews { streamStoppedAt = nil }
             if s.phase == .off { streamEndExpected = false }
             if streamStoppedAt != nil {
-                out.append(.init(level: .serious, text: streamGaveUp ? "The ATEM stopped trying to go live, so you're not live. Check its internet connection and stream key."
+                out.append(.init(level: .serious, text: streamGaveUp ? "The \(s.device) stopped trying to go live, so you're not live. Check its internet connection and stream key."
                                                                      : "The live stream stopped, and nobody ended it in Spotter.", about: Self.streamID))
             }
         }
-        if s.failed, s.phase != .live { out.append(.init(level: .serious, text: "The ATEM has a problem with its live stream. Check its stream settings.")) }
+        if s.failed, s.phase != .live { out.append(.init(level: .serious, text: "The \(s.device) has a problem with its live stream. Check its stream settings.")) }
     }
 }

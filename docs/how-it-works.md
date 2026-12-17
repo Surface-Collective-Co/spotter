@@ -47,6 +47,9 @@ turns it into what that make understands. Both feed the same `TallyBoard`.
   disks every fifth time, so a press on the recorder itself shows too. `record` only returns once the recorder says so.
 - The ATEM's own recorder and stream are `RcTM`/`RTMS` and `StrR`/`StRS`. `SRSU` carries the stream key after the
   service's name: `AtemState` reads the first 64 bytes and nothing more. Keep it that way.
+- `EncoderClient`: Blackmagic's Streaming Encoder Ethernet Protocol, TCP 9977, for the Web Presenter and Streaming Encoder.
+  It sends its stream key and password to everyone who connects. `EncoderReader` keeps only a short list of named values
+  and drops the rest unread. Keep it that way, and add to that list only what isn't secret.
 - Sound: `SFLN` asks the ATEM for levels, and `FDLv` has the main output's, left and right, in hundredths of a decibel at
   bytes 20 and 22. Only ATEMs with the newer (Fairlight) mixer, which send `_FAC`, are asked. `SoundWatch` decides when to warn:
   -50 dB is the line. No recording of a real ATEM has levels in it, so this layout is from the atem-connection library alone.

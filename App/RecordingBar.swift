@@ -87,7 +87,7 @@ struct RecordingBar: View {
             if !s.connected || !s.canStream { Text("Stream: \(model.describe(s))").foregroundStyle(Palette.muted).lineLimit(1) }
             Button("Go live…") { asking = .goLive }.fixedSize()
                 .disabled(!s.connected || !s.canStream)
-                .help("Start the ATEM's own live stream\(s.service.isEmpty ? "" : " to \(s.service)")")
+                .help("Start the \(s.device)'s live stream\(s.service.isEmpty ? "" : " to \(s.service)")")
         }
         if model.recorders.isEmpty { Spacer(minLength: 0) }
     }

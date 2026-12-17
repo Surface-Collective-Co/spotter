@@ -23,7 +23,7 @@ extension AppModel {
     var canStartRecording: Bool { recorders.contains { !($0.report.connected && $0.report.isRecording) } }
     var isStreaming: Bool { stream?.connected == true && (stream?.phase == .live || stream?.phase == .connecting) }
     /// "YouTube", or plain words when the ATEM doesn't say.
-    var streamPlace: String { stream.flatMap { $0.service.isEmpty ? nil : $0.service } ?? "the streaming service set on the ATEM" }
+    var streamPlace: String { stream.flatMap { $0.service.isEmpty ? nil : $0.service } ?? "the streaming service set on the \(stream?.device ?? "ATEM")" }
 
     func updateRecordingSettings(_ c: RecordingConfig) {
         guard c != settings.recording else { return }
@@ -44,6 +44,24 @@ extension AppModel {
             decks[d.id] = client
             Task { await client.start() }
         }
+        restartEncoder()
+    }
+
+    /// Connects to the Web Presenter or Streaming Encoder in the settings, if there is one.
+    private func restartEncoder() {
+        let c = settings.recording
+        let port = UInt16(clamping: c.encoderPort)
+        if let old = encoder {
+            if old.host == c.encoderHost, old.port == port { return }
+            encoder = nil
+            recordingWatch.forgetStream()
+            Task { await old.close() }
+        }
+        guard !c.encoderHost.isEmpty else { return }
+        let client = EncoderClient(host: c.encoderHost, port: port)
+        encoder = client
+        recordingWatch.forgetStream()
+        Task { await client.start() }
     }
 
     // MARK: - Watching
@@ -63,7 +81,7 @@ extension AppModel {
     /// Runs four times a second.
     func updateRecording() {
         let list = recorderList()
-        let s = settings.recording.atemStreams ? atemNow?.stream ?? StreamReport() : nil
+        let s = encoder != nil ? encoder?.live.now : settings.recording.atemStreams ? atemNow?.stream ?? StreamReport() : nil
         let now = ProcessInfo.processInfo.systemUptime
         let events = recordingWatch.update(.init(recorders: list, stream: s, mode: mode, rehearsal: rehearsal,
                                                  lowDiskSeconds: settings.recording.lowDiskMinutes * 60), now: now)
@@ -117,13 +135,13 @@ extension AppModel {
     }
 
     func describe(_ s: StreamReport) -> String {
-        guard s.connected else { return "the ATEM isn't connected" }
+        guard s.connected else { return s.problem.map { "the \(s.device) \($0.trimmingCharacters(in: CharacterSet(charactersIn: ".")))" } ?? "the \(s.device) isn't connected" }
         guard s.canStream else { return "this ATEM can't stream by itself" }
         let place = s.service.isEmpty ? "" : " \(s.phase == .live ? "on" : "to") \(s.service)"
         switch s.phase {
         case .off: return "not live" + (s.service.isEmpty ? "" : ", set up for \(s.service)")
         case .connecting: return "connecting\(place)"
-        case .live: return "live\(place)"
+        case .live: return "live\(place)" + (s.bitsPerSecond.map { String(format: ", %.1f Mb/s", Double($0) / 1_000_000) } ?? "")
         case .stopping: return "ending"
         }
     }
@@ -172,11 +190,12 @@ extension AppModel {
         return fail(these.compactMap { problems[$0.id] }.joined(separator: " "))
     }
 
-    /// Goes live from the ATEM, or ends the stream. What went wrong, in words, or nil.
+    /// Goes live from the encoder or the ATEM, or ends the stream. What went wrong, in words, or nil.
     func setStreaming(_ on: Bool) async -> String? {
         guard !streamBusy else { return fail(Self.stillBusy) }
         recordingMessage = nil
-        guard settings.recording.atemStreams, let atem = recordingAtem else { return fail("Going live isn't set up yet (Setup → Recording).") }
+        let encoder = encoder, atem = settings.recording.atemStreams ? recordingAtem : nil
+        guard encoder != nil || atem != nil else { return fail("Going live isn't set up yet (Setup → Recording).") }
         if on, rehearsal {
             record("Rehearsal: Go live pressed")
             return fail("Rehearsal is on, so nothing went live.")
@@ -186,12 +205,12 @@ extension AppModel {
         record(on ? "Go live pressed" : "End stream pressed")
         if !on { recordingWatch.expectStreamEnd() }
         do {
-            try await atem.stream(on)
+            if let encoder { try await encoder.stream(on) } else { try await atem?.stream(on) }
             updateRecording()
             return nil
         } catch {
             if !on { recordingWatch.streamEndFailed() }
-            return fail("The ATEM " + error.localizedDescription)
+            return fail("The \(stream?.device ?? "ATEM") " + error.localizedDescription)
         }
     }
 
@@ -267,7 +286,8 @@ extension AppModel {
         let c = settings.recording
         return [
             "hyperdecks": c.hyperDecks.map { ["name": $0.name, "address": $0.host, "control_port": $0.port] as [String: Any] },
-            "record_on_atem": c.atemRecords, "stream_from_atem": c.atemStreams, "warn_when_minutes_left": c.lowDiskMinutes,
+            "record_on_atem": c.atemRecords, "stream_from_atem": c.atemStreams,
+            "web_presenter": c.encoderHost, "web_presenter_port": c.encoderPort, "warn_when_minutes_left": c.lowDiskMinutes,
             "recording_now": isRecording, "live_now": isStreaming,
             "recorders": recorders.map { r in
                 ["name": r.name, "connected": r.report.connected, "recording": r.report.isRecording, "status": describe(r.report),

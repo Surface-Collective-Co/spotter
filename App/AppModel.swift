@@ -145,6 +145,8 @@ final class AppModel {
     @ObservationIgnored var soundWatch = SoundWatch()
     /// Which ATEM was asked for its sound levels, and whether they're wanted.
     @ObservationIgnored var soundAsked: (of: AtemClient, on: Bool)?
+    /// The Web Presenter or Streaming Encoder that Go live starts.
+    @ObservationIgnored var encoder: EncoderClient?
     @ObservationIgnored var decks: [UUID: HyperDeckClient] = [:]
     @ObservationIgnored var firstPress: (what: String, at: Double)?
 
@@ -741,7 +743,7 @@ final class AppModel {
         scanningNetwork = true
         lastScanRange = range
         lastScanNote = "Looking through \(hosts.count) addresses on your network…"
-        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber(), hyperDeck: NWHyperDeckProber()).scan(hosts: hosts)
+        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber(), hyperDeck: NWHyperDeckProber(), encoder: NWEncoderProber()).scan(hosts: hosts)
         scanningNetwork = false
         discoveredDevices = found
         let fresh = found.filter { !alreadyAdded($0) }.count
@@ -787,6 +789,12 @@ final class AppModel {
             c.hyperDecks.append(deck)
             updateRecordingSettings(c)
             return "Added \(deck.name) at \(d.host). The Record button starts it."
+        case .encoder:
+            var c = settings.recording
+            c.encoderHost = d.host
+            c.encoderPort = d.controlPort ?? Int(EncoderClient.defaultPort)
+            updateRecordingSettings(c)
+            return "The Go live button now starts the one at \(d.host)."
         }
     }
 

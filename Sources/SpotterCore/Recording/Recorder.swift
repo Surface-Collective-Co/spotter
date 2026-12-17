@@ -20,6 +20,9 @@ public struct RecordingConfig: Codable, Hashable, Sendable {
     public var atemRecords: Bool
     /// Show Go live, for an ATEM that can stream by itself.
     public var atemStreams: Bool
+    /// A Blackmagic Web Presenter or Streaming Encoder. With an address here, Go live starts this one, not the ATEM.
+    public var encoderHost: String
+    public var encoderPort: Int
     /// Warn once fewer minutes than this fit on the disks.
     public var lowDiskMinutes: Int
     /// Warn when the ATEM's sound has been silent for this many seconds.
@@ -27,7 +30,8 @@ public struct RecordingConfig: Codable, Hashable, Sendable {
     public var silentSeconds: Int
 
     public init(hyperDecks: [HyperDeckConfig] = [], atemRecords: Bool = false, atemStreams: Bool = false, lowDiskMinutes: Int = 30,
-                warnsWhenSilent: Bool = true, silentSeconds: Int = 30) {
+                warnsWhenSilent: Bool = true, silentSeconds: Int = 30, encoderHost: String = "", encoderPort: Int = Int(EncoderClient.defaultPort)) {
+        self.encoderHost = encoderHost; self.encoderPort = encoderPort
         self.hyperDecks = hyperDecks; self.atemRecords = atemRecords; self.atemStreams = atemStreams
         self.lowDiskMinutes = min(max(lowDiskMinutes, Self.lowDiskRange.lowerBound), Self.lowDiskRange.upperBound)
         self.warnsWhenSilent = warnsWhenSilent
@@ -47,7 +51,7 @@ extension HyperDeckConfig {
 }
 
 extension RecordingConfig {
-    enum CodingKeys: String, CodingKey { case hyperDecks, atemRecords, atemStreams, lowDiskMinutes, warnsWhenSilent, silentSeconds }
+    enum CodingKeys: String, CodingKey { case hyperDecks, atemRecords, atemStreams, lowDiskMinutes, warnsWhenSilent, silentSeconds, encoderHost, encoderPort }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(hyperDecks: (try? c.decodeIfPresent([HyperDeckConfig].self, forKey: .hyperDecks)) ?? [],
@@ -55,7 +59,9 @@ extension RecordingConfig {
                   atemStreams: (try? c.decodeIfPresent(Bool.self, forKey: .atemStreams)) ?? false,
                   lowDiskMinutes: (try? c.decodeIfPresent(Int.self, forKey: .lowDiskMinutes)) ?? 30,
                   warnsWhenSilent: (try? c.decodeIfPresent(Bool.self, forKey: .warnsWhenSilent)) ?? true,
-                  silentSeconds: (try? c.decodeIfPresent(Int.self, forKey: .silentSeconds)) ?? 30)
+                  silentSeconds: (try? c.decodeIfPresent(Int.self, forKey: .silentSeconds)) ?? 30,
+                  encoderHost: (try? c.decodeIfPresent(String.self, forKey: .encoderHost)) ?? "",
+                  encoderPort: (try? c.decodeIfPresent(Int.self, forKey: .encoderPort)) ?? Int(EncoderClient.defaultPort))
     }
 }
 
@@ -100,6 +106,16 @@ public struct StreamReport: Equatable, Sendable {
     public var failed = false
     /// Where it goes, e.g. "YouTube". Never the stream key, which Spotter doesn't read.
     public var service = ""
+    /// What streams, to say "the ATEM" or "the Web Presenter".
+    public var device = "ATEM"
+    public var model = ""
+    /// Why it isn't connected, once that's known.
+    public var problem: String?
+    public var bitsPerSecond: Int?
+    /// How much is waiting to go out, 0 to 100. It fills up when the internet is too slow.
+    public var bufferPercent: Int?
+    /// How long it's been live, when it says.
+    public var seconds: Int?
 
     public init() {}
 }

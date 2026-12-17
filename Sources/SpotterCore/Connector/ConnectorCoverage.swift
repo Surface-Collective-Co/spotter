@@ -45,6 +45,8 @@ public enum ConnectorCoverage {
         "RecordingConfig.lowDiskMinutes": .tool("change_recording"),
         "RecordingConfig.warnsWhenSilent": .tool("change_recording"),
         "RecordingConfig.silentSeconds": .tool("change_recording"),
+        "RecordingConfig.encoderHost": .tool("change_recording"),
+        "RecordingConfig.encoderPort": .tool("change_recording"),
         "HyperDeckConfig.id": .internalOnly,
         "HyperDeckConfig.name": .tool("change_recording"),
         "HyperDeckConfig.host": .tool("change_recording"),
@@ -172,7 +174,7 @@ public enum ConnectorCoverage {
 
     /// Things that aren't stored settings but stay on the Mac too, for get_spotter to say.
     public static let alsoOnTheMac = [
-        "Where an ATEM streams to, and its stream key, are set on the ATEM with Blackmagic's own software. Spotter never reads the key.",
+        "Where an ATEM, Web Presenter or Streaming Encoder streams to, and its stream key, are set with Blackmagic's own software. Spotter never keeps the key.",
         "Camera passwords and the Claude key for Spotter's own AI features are typed on the Mac, so they never pass through a chat.",
     ]
 

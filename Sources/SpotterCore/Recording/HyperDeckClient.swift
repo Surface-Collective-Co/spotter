@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 public enum RecorderError: Error, Equatable, LocalizedError {
-    case unreachable, full, notADeck, remoteOff, playing, didNotStart, didNotStop
+    case unreachable, full, notADeck, notAnEncoder, remoteOff, playing, didNotStart, didNotStop
     case fault(RecorderReport.Fault)
     case said(String)
     case cantStream, didNotGoLive, didNotEnd
@@ -12,6 +12,7 @@ public enum RecorderError: Error, Equatable, LocalizedError {
         case .unreachable: return "isn't answering."
         case .full: return "has no room for Spotter. Close another program that's connected to it."
         case .notADeck: return "doesn't answer the way a HyperDeck does."
+        case .notAnEncoder: return "doesn't answer the way a Web Presenter or Streaming Encoder does."
         case .remoteOff: return "has remote control turned off. Turn it on at the recorder (the REM button, or its setup menu)."
         case .playing: return "is playing a video. Stop it at the recorder first."
         case .didNotStart: return "didn't start recording. Check the recorder."
@@ -20,7 +21,7 @@ public enum RecorderError: Error, Equatable, LocalizedError {
         case .said(let text): return "said no: \(text)."
         case .cantStream: return "can't stream by itself."
         case .didNotGoLive: return "didn't go live. Check its stream settings and internet connection."
-        case .didNotEnd: return "didn't end the stream. End it at the ATEM."
+        case .didNotEnd: return "didn't end the stream. End it there by hand."
         }
     }
 }

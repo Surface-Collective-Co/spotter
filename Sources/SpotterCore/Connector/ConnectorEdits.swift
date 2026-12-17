@@ -331,6 +331,8 @@ public enum ConnectorEdits {
             said.append(decks.isEmpty ? "no HyperDecks" : "HyperDecks: " + decks.map { "\($0.name) at \($0.host)" }.joined(separator: ", "))
         }
         if let v = try flag(a, "record_on_atem") { n.atemRecords = v; said.append(v ? "the ATEM records too" : "the ATEM doesn't record") }
+        if let v = a.string("web_presenter") { n.encoderHost = v; said.append(v.isEmpty ? "no Web Presenter or Streaming Encoder" : "Go live starts the Web Presenter or Streaming Encoder at \(v)") }
+        if let v = try ranged(a, "web_presenter_port", 1...65535, "web_presenter_port") { n.encoderPort = v; said.append("its port is \(v)") }
         if let v = try flag(a, "stream_from_atem") { n.atemStreams = v; said.append(v ? "Go live button for the ATEM's stream" : "no Go live button") }
         if let v = try ranged(a, "warn_when_minutes_left", RecordingConfig.lowDiskRange, "warn_when_minutes_left") {
             n.lowDiskMinutes = v; said.append("warns under \(v) minutes of disk")

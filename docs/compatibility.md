@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.22.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.23.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -178,10 +178,36 @@ Please try these with no service running, and nothing on the disks that you need
 | 9 | Carries on recording when Spotter is closed or the network drops, and Spotter finds it again | Close Spotter while it records, then open it | ⬜ | ⬜ |
 | 10 | Records a whole service | A rehearsal counts too | ⬜ | ⬜ |
 
+## Streaming boxes
+
+| Make | Models | Status | Control | Notes |
+| --- | --- | --- | --- | --- |
+| Blackmagic | Web Presenter HD, Web Presenter 4K, Streaming Encoder HD, Streaming Encoder 4K | Not tested yet | Blackmagic's Streaming Encoder Ethernet Protocol | Needs its network port connected. The first Web Presenter, without a network port, can't work. |
+
+Spotter's side was built from Blackmagic's published manual and checked against a pretend Web Presenter.
+
+### Web Presenter and Streaming Encoder checks
+
+Please use a private or unlisted test stream, with no service running.
+
+| # | Check | How to try it | Web Presenter | Streaming Encoder |
+|---|---|---|:-:|:-:|
+| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ |
+| 2 | Connects, and shows the right model and streaming service | Setup → Recording | ⬜ | ⬜ |
+| 3 | **Go live** asks first, then starts the stream, and **End stream** ends it | Use a private or unlisted test stream | ⬜ | ⬜ |
+| 4 | Shows the truth when someone uses its own buttons | Press On Air and Off on the Web Presenter | ⬜ | ⬜ |
+| 5 | The time live and the speed are about right | Compare with its own screen, or Blackmagic Streaming Setup | ⬜ | ⬜ |
+| 6 | Warns when the stream drops, and says when it's back | Unplug its internet during a test stream, then plug it back in | ⬜ | ⬜ |
+| 7 | Warns when the stream stops and nobody ended it in Spotter | Press Off on the Web Presenter during a test stream | ⬜ | ⬜ |
+| 8 | Stays live when Spotter is closed, and Spotter finds it again | Close Spotter during a test stream, then open it | ⬜ | ⬜ |
+| 9 | Blackmagic Streaming Setup still works while Spotter is connected | Open it on a computer on the same network | ⬜ | ⬜ |
+| 10 | Streams a whole service | A rehearsal to a private stream counts too | ⬜ | ⬜ |
+
 ## Sending a report
 
 [Fill in a switcher report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml) for a switcher, or
-[a recorder report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml) for a HyperDeck.
+[a recorder report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml) for a HyperDeck, or
+[a streaming report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml) for a Web Presenter or Streaming Encoder.
 
 [Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)
 (it needs a free GitHub account). Try things with nobody using the camera, because Spotter may start
