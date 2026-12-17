@@ -19,6 +19,7 @@ import SpotterCore
 //       way someone at its panel might; --panel-lyrics 12 turns lyrics on and --panel-lyrics-off 20 off.
 //       It records and streams too (--no-recorder for one that can't): --minutes 120, --speed 60, --no-disk,
 //       --panel-stops 30, --stream-drops 30 and --stream-back 60.
+//       --silent 20 mutes its sound after 20 seconds, --sound-back 40 brings it back; --no-levels never tells its levels.
 //   spotter-sim hyperdeck --port 9993 [--minutes 120,60] [--speed 60]
 //       A pretend Blackmagic HyperDeck with room for that many minutes on each disk, filling up that many
 //       times faster than real. What can go wrong: --no-disk, --remote-off, --full, --ignores-record, and

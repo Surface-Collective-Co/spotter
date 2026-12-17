@@ -47,6 +47,9 @@ turns it into what that make understands. Both feed the same `TallyBoard`.
   disks every fifth time, so a press on the recorder itself shows too. `record` only returns once the recorder says so.
 - The ATEM's own recorder and stream are `RcTM`/`RTMS` and `StrR`/`StRS`. `SRSU` carries the stream key after the
   service's name: `AtemState` reads the first 64 bytes and nothing more. Keep it that way.
+- Sound: `SFLN` asks the ATEM for levels, and `FDLv` has the main output's, left and right, in hundredths of a decibel at
+  bytes 20 and 22. Only ATEMs with the newer (Fairlight) mixer, which send `_FAC`, are asked. `SoundWatch` decides when to warn:
+  -50 dB is the line. No recording of a real ATEM has levels in it, so this layout is from the atem-connection library alone.
 - `RecordingWatch` (pure, unit-tested) decides every warning. Nothing in Spotter starts or stops a recording or stream
   unless a person asked for it.
 

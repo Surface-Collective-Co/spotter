@@ -112,6 +112,8 @@ first. Spotter never starts or stops any of them by itself, and closing Spotter 
 - a part of the service is on and nothing is recording
 - a recorder or the live stream stops, and nobody pressed Stop in Spotter
 - the disks are filling up (you choose how many minutes before), or have a problem
+- no sound has come out of the ATEM for 30 seconds (you choose how long, or turn it off if your stream gets its
+  sound some other way)
 - it's still recording or live 10 minutes after you press **Hands Off**
 
 It works from a paired phone too. On a Stream Deck use `/record/start`, and `/record/stop`, `/stream/start` and

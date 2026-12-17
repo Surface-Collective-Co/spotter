@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.21.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.22.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -148,6 +148,7 @@ Please try these with no service running.
 | 18 | Warns when the recording stops and nobody pressed Stop in Spotter | Stop it on the ATEM while a part of the service is on | ⬜ | ⬜ |
 | 19 | **Go live** starts the stream, and **End stream** ends it | Use a private or unlisted test stream | ⬜ | ⬜ |
 | 20 | Warns when the stream drops | Unplug the internet during a test stream, not the ATEM | ⬜ | ⬜ |
+| 21 | Warns when the sound goes, and stops warning when it is back | Choose Worship, let it hear something, then mute the ATEM's main sound for 30 seconds | ⬜ | ⬜ |
 
 Checks 16 to 20 are only for ATEMs that record or stream by themselves, such as the Mini Pro and Mini Extreme.
 

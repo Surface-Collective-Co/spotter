@@ -40,7 +40,10 @@ public final class AtemLive: @unchecked Sendable {
         public var state = AtemState()
         /// Keys Spotter is fading now, and where they'll end up.
         var fading: [Int: Bool] = [:]
+        /// Its main sound, once it has said something about it.
+        public var sound: SoundReport?
 
+        public func isBlack(me: Int) -> Bool { state.black.contains(me - 1) }
         public func isKeyOn(_ n: Int, me: Int) -> Bool { fading[n] ?? state.isKeyOn(n, me: me) }
         public func isFading(_ n: Int) -> Bool { fading[n] != nil }
 
@@ -88,6 +91,7 @@ public actor AtemClient: SwitcherLink {
     private var ticker: Task<Void, Never>?
     private var closed = false
     private var state = AtemState()
+    private var wantsSound = false
     public private(set) var lastError: String?
 
     private var lastReceived = 0
@@ -223,6 +227,22 @@ public actor AtemClient: SwitcherLink {
         case .repairKey(let repair): try await putBack(repair)
         }
         return false
+    }
+
+    // MARK: - Sound
+
+    /// Whether to keep asking for the main sound's level.
+    public func listen(_ on: Bool) {
+        guard on != wantsSound else { return }
+        wantsSound = on
+        if phase == .ready { askForSound() }
+        if !on { live.update { $0.sound = nil } }
+    }
+
+    private func askForSound() {
+        guard state.tellsSound else { return }
+        let on = wantsSound
+        Task { try? await transmit([.soundLevels(on)]) }
     }
 
     // MARK: - Recording and streaming
@@ -414,7 +434,7 @@ public actor AtemClient: SwitcherLink {
         acks.removeAll()
         waiting.forEach { $0.resume(throwing: AtemError.unreachable(host)) }
         board.lost()
-        live.update { $0.connected = false }
+        live.update { $0.connected = false; $0.sound = nil }
     }
 
     private func lose(_ problem: AtemError) {
@@ -488,6 +508,18 @@ public actor AtemClient: SwitcherLink {
         lastReceived = id
         guard !payload.isEmpty else { return }
         let commands = AtemCommand.split(payload)
+        if let last = commands.last(where: { $0.name == "FDLv" && $0.data.count >= 24 }) {
+            // Hundredths of a decibel, left and right, after the main fader.
+            let level = Double(max(last.data.i16(20), last.data.i16(22))) / 100
+            let now = Self.clock
+            live.update {
+                var sound = $0.sound ?? SoundReport(level: level, heardAt: nil, at: now)
+                sound.hear(level, now: now)
+                $0.sound = sound
+            }
+        }
+        // Levels come many times a second and change nothing else.
+        if commands.allSatisfy({ ["FDLv", "FMLv"].contains($0.name) }) { return }
         commands.forEach { state.apply($0) }
         let current = state
         live.update { $0.state = current }
@@ -497,6 +529,7 @@ public actor AtemClient: SwitcherLink {
             lastError = nil
             live.update { $0.connected = true; $0.problem = nil }
             tellBoard()
+            if wantsSound { askForSound() }
         } else if phase == .ready, commands.contains(where: { ["TlSr", "PrgI", "PrvI", "InPr"].contains($0.name) }) {
             tellBoard()
         }

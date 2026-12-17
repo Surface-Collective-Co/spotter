@@ -38,8 +38,18 @@ struct RecordingSetup: View {
             } header: { Text("The ATEM's own recorder and stream") } footer: {
                 Text("For ATEMs that record to a USB disk or stream by themselves, such as the Mini Pro and Mini Extreme. Set the disk, the streaming service and the stream key on the ATEM, with Blackmagic's own software. Spotter never reads the key. Nobody has tried this on a real ATEM yet.")
             }
-            Section("Warnings") {
+            Section {
                 Stepper("Warn when less than \(c.lowDiskMinutes) minutes fit on the disks", value: $c.lowDiskMinutes, in: RecordingConfig.lowDiskRange, step: 5)
+                Toggle("Warn when no sound comes out of the ATEM", isOn: $c.warnsWhenSilent)
+                if c.warnsWhenSilent {
+                    Stepper("After \(c.silentSeconds) seconds of silence", value: $c.silentSeconds, in: RecordingConfig.silentRange, step: 5)
+                    if let s = model.soundStatus {
+                        Label("The ATEM now: \(s.words)", systemImage: s.isFine ? "speaker.wave.2.fill" : "speaker.slash").font(.callout)
+                            .foregroundStyle(s.isFine ? Palette.preview : Palette.muted)
+                    }
+                }
+            } header: { Text("Warnings") } footer: {
+                Text("Spotter listens while you're live or recording, and during a service once it has heard something. It listens to the ATEM's main sound, so turn this off if your stream gets its sound some other way. It doesn't work with a Ross. Nobody has tried it on a real ATEM yet.")
             }
             Section {
                 Button("Save recording settings") { save() }.keyboardShortcut(.defaultAction).disabled(c == model.recording)

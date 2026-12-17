@@ -20,6 +20,8 @@ public final class FakeAtem: @unchecked Sendable {
         public var secondsLeft: Int? = 7200
         /// How much faster than real time the disk fills up.
         public var speed = 1.0
+        /// Whether it tells its sound levels, as every ATEM since the Mini does.
+        public var tellsSound = true
         public init() {}
     }
 
@@ -31,6 +33,7 @@ public final class FakeAtem: @unchecked Sendable {
         var waiting: [AtemPacket] = []
         var heard = Date()
         var greeted = false
+        var wantsSound = false
     }
 
     private let setup: Setup
@@ -49,6 +52,7 @@ public final class FakeAtem: @unchecked Sendable {
     private var ticks = 0
     private var diskLeft: Double?
     private var goesLiveIn = 0.0
+    private var hasSound = true
     private static let streamsTo = "Pretend Tube"
     private static let secretKey = "not-a-real-stream-key"
     /// Called with each command received and how things stand after it.
@@ -152,6 +156,9 @@ public final class FakeAtem: @unchecked Sendable {
     public var isRecording: Bool { queue.sync { state.recorder?.isRecording == true } }
     public var streamPhase: StreamReport.Phase? { queue.sync { state.stream?.phase } }
 
+    /// Someone mutes the sound at the desk, or brings it back.
+    public func panel(hasSound on: Bool) { queue.sync { hasSound = on } }
+
     /// Someone presses REC or STOP on the ATEM itself.
     public func panel(recording: Bool) { queue.sync { setRecording(recording) } }
     /// The internet goes away: the stream drops, and the ATEM tries again until it's back.
@@ -196,6 +203,7 @@ public final class FakeAtem: @unchecked Sendable {
                 report([downstreamState(k), tally()])
             }
         }
+        if ticks % 5 == 0, setup.tellsSound, clients.values.contains(where: \.wantsSound) { report([soundLevels()]) }
         if state.recorder?.isRecording == true, let left = diskLeft {
             diskLeft = max(0, left - dt * setup.speed)
             if diskLeft == 0 { setRecording(false) } else if ticks % 50 == 0 { report([recorderStatus()]) }
@@ -331,6 +339,7 @@ public final class FakeAtem: @unchecked Sendable {
         case "CDsM" where state.downstream[k] != nil:
             state.downstream[k]!.mask = mask(4, 2)
             report(keyReports(k + 5))
+        case "SFLN": clients.keys.forEach { clients[$0]?.wantsSound = d.u8(0) == 1 }
         case "RcTM": setRecording(d.u8(0) == 1)
         case "StrR" where state.stream != nil:
             goesLiveIn = 0.4
@@ -355,6 +364,11 @@ public final class FakeAtem: @unchecked Sendable {
     private func transitionSettings() -> AtemCommand {
         let m = state.mes[0]!
         return .init("TrSS", [0, UInt8(m.nextStyle), UInt8(m.nextSelection), UInt8(m.nextStyle), UInt8(m.nextSelection), 0, 0, 0])
+    }
+    private func soundLevels() -> AtemCommand {
+        // Goes up and down like someone talking.
+        let level = hasSound && !isBlack ? -1800 + Int(600 * sin(Double(ticks) / 7)) : -10_000
+        return .init("FDLv", [UInt8](repeating: 0, count: 20) + [level, level, level, level].flatMap(AtemCommand.be))
     }
     private func recorderStatus() -> AtemCommand {
         let fault = switch state.recorder?.fault { case .noDisk: 0; case .diskFull: 4; default: 2 }
@@ -421,6 +435,7 @@ public final class FakeAtem: @unchecked Sendable {
             let name = state.macros[i]
             out.append(.init("MPrp", AtemCommand.be(i) + [name == nil ? 0 : 1, 0] + AtemCommand.be(name?.utf8.count ?? 0) + [0, 0] + Array((name ?? "").utf8)))
         }
+        if setup.tellsSound { out.append(.init("_FAC", [UInt8(setup.inputs), 1, 0, 0])) }
         if state.recorder != nil {
             out += [.init("SRSU", padded(Self.streamsTo, 64) + padded("rtmp://example.invalid/live", 512) + padded(Self.secretKey, 512) + [UInt8](repeating: 0, count: 8)),
                     streamStatus(), .init("RMSu", padded("Service", 128) + [UInt8](repeating: 0, count: 12)), recorderStatus()]

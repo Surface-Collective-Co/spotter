@@ -35,7 +35,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.21.0
+      placeholder: for example 0.22.0
     validations:
       required: true
   - type: checkboxes
@@ -64,6 +64,7 @@ body:
         - label: "18. Warns when the recording stops and nobody pressed Stop in Spotter (Stop it on the ATEM while a part of the service is on)"
         - label: "19. Go live starts the stream, and End stream ends it (Use a private or unlisted test stream)"
         - label: "20. Warns when the stream drops (Unplug the internet during a test stream, not the ATEM)"
+        - label: "21. Warns when the sound goes, and stops warning when it is back (Choose Worship, let it hear something, then mute the ATEM's main sound for 30 seconds)"
   - type: textarea
     id: problems
     attributes:

@@ -113,6 +113,10 @@ public struct AtemState: Equatable, Sendable {
     public internal(set) var recorder: Recorder?
     public internal(set) var stream: StreamReport?
     private var streamService = ""
+    /// It mixes sound the newer ("Fairlight") way, which is the kind whose levels Spotter can read.
+    public internal(set) var tellsSound = false
+    /// Faded to black, or on the way there.
+    var black: Set<Int> = []
     /// The whole first report has arrived.
     public internal(set) var isComplete = false
 
@@ -122,6 +126,7 @@ public struct AtemState: Equatable, Sendable {
         a.model == b.model && a.version == b.version && a.mixEffectCount == b.mixEffectCount && a.sources == b.sources
             && a.macros == b.macros && a.outputs == b.outputs && a.mes == b.mes && a.downstream == b.downstream
             && a.onProgram == b.onProgram && a.isComplete == b.isComplete && a.recorder == b.recorder && a.stream == b.stream
+            && a.tellsSound == b.tellsSound && a.black == b.black
     }
 
     /// From ATEM software 8.0.1, downstream keys are told which way to go, and report it.
@@ -204,6 +209,9 @@ public struct AtemState: Equatable, Sendable {
             // The address and the stream key come after the name. They're secret, so they're never kept.
             streamService = d.text(0, 64)
             stream?.service = streamService
+        case "_FAC": tellsSound = true
+        case "FtbS" where d.count >= 3:
+            if d.u8(1) == 1 || d.u8(2) == 1 { black.insert(me) } else { black.remove(me) }
         case "InCm": isComplete = true
         default: break
         }

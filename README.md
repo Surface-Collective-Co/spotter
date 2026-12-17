@@ -29,6 +29,7 @@ one-tap control of the switcher.
   that get put right if someone changes their key by accident.
 - **Recording:** one Record button for your HyperDecks and the ATEM's own recorder, a Go live button for the ATEM's
   stream, and a warning if nothing is recording, the stream drops or a disk is filling up.
+- **No-sound warning:** tells you when the sound coming out of the ATEM goes silent, which nobody in the room notices.
 - **Shots and moves:** saved framings, and slow pushes and pans that ease in and out.
 - **Learn mode:** watch how your volunteers run the cameras, get a report, and learn the good parts.
 - **Phone and Claude:** control it from a paired phone, or connect Claude to it.
