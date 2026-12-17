@@ -7,7 +7,15 @@
 //       (as the real driver does), unless format detection is on, in which case it reports the
 //       real format first.
 //   "DeckLink Fake (2)": in use by another app (refuses with E_ACCESSDENIED).
+//
+// It also copies a mistake in the real driver (seen in 14.5): letting go of a device shuts its
+// message port before macOS has finished with the listener on it, which now and then crashes the
+// app ("monitored resource vanished"). Spotter must therefore never let go of one;
+// FakeDeckLinkConnectionsClosed() counts how often it did.
 #include "DeckLinkAPI.h"
+
+#include <dispatch/dispatch.h>
+#include <mach/mach.h>
 
 #include <atomic>
 #include <chrono>
@@ -181,8 +189,30 @@ struct FakeAttributes final : Counted<IDeckLinkProfileAttributes> {
     HRESULT GetString(BMDDeckLinkAttributeID, CFStringRef *v) override { *v = nullptr; return E_INVALIDARG; }
 };
 
+std::atomic<int32_t> gClosed{0};
+
+/// The real driver's connection to a device, closed in the same wrong order.
+struct Connection {
+    mach_port_t port = MACH_PORT_NULL;
+    dispatch_queue_t queue = dispatch_queue_create("fake-decklink", nullptr);
+    dispatch_source_t source = nullptr;
+    Connection() {
+        mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &port);
+        source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, port, 0, queue);
+        dispatch_source_set_event_handler_f(source, [](void *) {});
+        dispatch_resume(source);
+    }
+    ~Connection() {
+        gClosed++;
+        dispatch_barrier_sync(queue, ^{ dispatch_release(source); });   // never cancelled first
+        dispatch_release(queue);
+        mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+    }
+};
+
 struct FakeDeckLink final : Counted<IDeckLink> {
     int number;
+    Connection connection;
     explicit FakeDeckLink(int n) : number(n) {}
     HRESULT QueryInterface(REFIID iid, LPVOID *ppv) override {
         if (same(iid, IID_IDeckLinkInput)) { *ppv = static_cast<IDeckLinkInput *>(new FakeInput(number == 2)); return S_OK; }
@@ -206,6 +236,24 @@ struct FakeIterator final : Counted<IDeckLinkIterator> {
     }
 };
 
+/// Hands over each device once, from the driver's own thread, as the real one does.
+struct FakeDiscovery final : Counted<IDeckLinkDiscovery> {
+    HRESULT InstallDeviceNotifications(IDeckLinkDeviceNotificationCallback *cb) override {
+        if (!cb) return E_INVALIDARG;
+        cb->AddRef();
+        std::thread([cb] {
+            for (int n = 1; n <= 2; n++) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                auto *d = new FakeDeckLink(n);
+                cb->DeckLinkDeviceArrived(d);
+                d->Release();
+            }
+        }).detach();
+        return S_OK;
+    }
+    HRESULT UninstallDeviceNotifications() override { return S_OK; }
+};
+
 struct FakeInfo final : Counted<IDeckLinkAPIInformation> {
     HRESULT GetFlag(BMDDeckLinkAPIInformationID, bool *) override { return E_INVALIDARG; }
     HRESULT GetInt(BMDDeckLinkAPIInformationID, int64_t *) override { return E_INVALIDARG; }
@@ -221,4 +269,6 @@ struct FakeInfo final : Counted<IDeckLinkAPIInformation> {
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) IDeckLinkIterator *CreateDeckLinkIteratorInstance_0004(void) { return new FakeIterator(); }
+extern "C" __attribute__((visibility("default"))) IDeckLinkDiscovery *CreateDeckLinkDiscoveryInstance_0003(void) { return new FakeDiscovery(); }
+extern "C" __attribute__((visibility("default"))) int32_t FakeDeckLinkConnectionsClosed(void) { return gClosed; }
 extern "C" __attribute__((visibility("default"))) IDeckLinkAPIInformation *CreateDeckLinkAPIInformationInstance_0001(void) { return new FakeInfo(); }

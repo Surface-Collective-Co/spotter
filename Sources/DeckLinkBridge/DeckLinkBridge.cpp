@@ -1,8 +1,11 @@
 #include "DeckLinkBridge.h"
 #include "sdk/DeckLinkAPI.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -18,15 +21,68 @@ namespace {
 // Every question below goes through `driver()`, which does the loading: nothing may assume
 // it has already happened.
 
-typedef IDeckLinkIterator *(*CreateIteratorFn)(void);
+typedef IDeckLinkDiscovery *(*CreateDiscoveryFn)(void);
 typedef IDeckLinkAPIInformation *(*CreateInfoFn)(void);
+
+// MARK: The inputs, each connected to once and kept
+//
+// Blackmagic's driver (seen in 14.5) closes a device's connection in the wrong order: the message
+// port goes before macOS has finished with the listener on it, which can crash the app ("monitored
+// resource vanished"). Listing devices with an IDeckLinkIterator opens and closes at least one
+// connection per device every time, and the program feed used to do that each minute.
+// So the driver's discovery service hands over each device once, and Spotter never lets go of one:
+// not between uses, and not when it's unplugged (a little memory, once per unplugging).
+// Never use an IDeckLinkIterator here, and never Release an IDeckLink.
+
+typedef std::chrono::steady_clock Clock;
+
+class Devices final : public IDeckLinkDeviceNotificationCallback {
+public:
+    /// Every device the driver has now. Right after starting, waits briefly for them to be reported.
+    std::vector<IDeckLink *> all() {
+        std::unique_lock<std::mutex> hold(lock);
+        while (Clock::now() < giveUp) {
+            Clock::time_point until = present.empty() ? giveUp : std::min(giveUp, lastArrival + kSettle);
+            if (Clock::now() >= until) break;
+            changed.wait_until(hold, until);
+        }
+        return present;
+    }
+
+    HRESULT DeckLinkDeviceArrived(IDeckLink *d) override {
+        if (!d) return S_OK;
+        d->AddRef();   // kept for the life of the app
+        std::lock_guard<std::mutex> hold(lock);
+        present.push_back(d);
+        lastArrival = Clock::now();
+        changed.notify_all();
+        return S_OK;
+    }
+    HRESULT DeckLinkDeviceRemoved(IDeckLink *d) override {
+        std::lock_guard<std::mutex> hold(lock);
+        present.erase(std::remove(present.begin(), present.end(), d), present.end());
+        return S_OK;
+    }
+    HRESULT QueryInterface(REFIID, LPVOID *ppv) override { *ppv = nullptr; return E_NOINTERFACE; }
+    // Lives as long as the app, like the devices.
+    ULONG AddRef() override { return 1; }
+    ULONG Release() override { return 1; }
+
+private:
+    static constexpr std::chrono::milliseconds kSettle{300}, kLongest{2000};
+    std::mutex lock;
+    std::condition_variable changed;
+    std::vector<IDeckLink *> present;
+    Clock::time_point lastArrival{};
+    const Clock::time_point giveUp = Clock::now() + kLongest;
+};
 
 struct Driver {
     bool installed = false;        // the library's folder is there
     std::string loadError;         // why it wouldn't load, if it wouldn't
-    CreateIteratorFn createIterator = nullptr;
+    Devices *devices = nullptr;    // never freed
     CreateInfoFn createInfo = nullptr;
-    bool usable() const { return createIterator != nullptr; }
+    bool usable() const { return devices != nullptr; }
 };
 
 std::mutex gLoadLock;
@@ -61,9 +117,16 @@ Driver driver() {
         if (error) CFRelease(error);
         return gDriver;
     }
-    gDriver.createIterator = (CreateIteratorFn)CFBundleGetFunctionPointerForName(bundle, CFSTR("CreateDeckLinkIteratorInstance_0004"));
     gDriver.createInfo = (CreateInfoFn)CFBundleGetFunctionPointerForName(bundle, CFSTR("CreateDeckLinkAPIInformationInstance_0001"));
-    if (!gDriver.createIterator) gDriver.loadError = "it doesn't offer the connection Spotter uses";
+    auto createDiscovery = (CreateDiscoveryFn)CFBundleGetFunctionPointerForName(bundle, CFSTR("CreateDeckLinkDiscoveryInstance_0003"));
+    if (!createDiscovery) {
+        gDriver.loadError = "it doesn't offer the connection Spotter uses";
+        return gDriver;
+    }
+    IDeckLinkDiscovery *discovery = createDiscovery();   // kept for the life of the app
+    auto *devices = new Devices();
+    if (discovery && discovery->InstallDeviceNotifications(devices) == S_OK) gDriver.devices = devices;
+    else gDriver.loadError = "it wouldn't start looking for inputs";
     return gDriver;
 }
 
@@ -135,19 +198,16 @@ std::vector<Mode> modes(IDeckLinkInput *input) {
     return out;
 }
 
-/// The input with this name (the caller releases it), and the names of the others.
+/// The input with this name (not the caller's to release), and the names of the others.
 IDeckLink *find(const Driver &drv, const char *name, std::string *others) {
-    IDeckLinkIterator *it = drv.createIterator ? drv.createIterator() : nullptr;
-    if (!it) return nullptr;
+    if (!drv.devices) return nullptr;
     std::string want = normalized(name ? name : "");
-    IDeckLink *found = nullptr, *d = nullptr;
-    while (it->Next(&d) == S_OK) {
+    IDeckLink *found = nullptr;
+    for (IDeckLink *d : drv.devices->all()) {
         std::string n = displayName(d);
         if (!found && normalized(n) == want) { found = d; continue; }
         if (others) *others += (others->empty() ? "" : ", ") + n;
-        d->Release();
     }
-    it->Release();
     return found;
 }
 
@@ -214,7 +274,6 @@ private:
 } // namespace
 
 struct DLCapture {
-    IDeckLink *deckLink;
     IDeckLinkInput *input;
     Callback *callback;
 };
@@ -241,19 +300,15 @@ extern "C" char *dl_driver_note(void) {
 
 extern "C" char *dl_input_names(void) {
     Driver drv = driver();
-    IDeckLinkIterator *it = drv.createIterator ? drv.createIterator() : nullptr;
-    if (!it) return nullptr;
+    if (!drv.devices) return nullptr;
     std::string all;
-    IDeckLink *d = nullptr;
-    while (it->Next(&d) == S_OK) {
+    for (IDeckLink *d : drv.devices->all()) {
         IDeckLinkInput *in = nullptr;
         if (d->QueryInterface(IID_IDeckLinkInput, (void **)&in) == S_OK) {
             all += displayName(d) + "\n";
             in->Release();
         }
-        d->Release();
     }
-    it->Release();
     return all.empty() ? nullptr : strdup(all.c_str());
 }
 
@@ -273,7 +328,6 @@ extern "C" char *dl_input_formats(const char *name) {
         }
         input->Release();
     }
-    found->Release();
     return all.empty() ? nullptr : strdup(all.c_str());
 }
 
@@ -299,7 +353,6 @@ extern "C" DLCapture *dl_open(const char *name, const char *format, void *ctx, D
     IDeckLinkInput *input = nullptr;
     if (found->QueryInterface(IID_IDeckLinkInput, (void **)&input) != S_OK) {
         put(err, errLength, "that DeckLink connection can't take pictures in");
-        found->Release();
         return nullptr;
     }
     bool detect = false;
@@ -325,7 +378,6 @@ extern "C" DLCapture *dl_open(const char *name, const char *format, void *ctx, D
         if (!best) {
             put(err, errLength, "this input has no " + chosen + " format (it has: " + offered + ")");
             input->Release();
-            found->Release();
             return nullptr;
         }
         mode = best->id;
@@ -348,12 +400,11 @@ extern "C" DLCapture *dl_open(const char *name, const char *format, void *ctx, D
         input->DisableVideoInput();
         input->Release();
         cb->Release();
-        found->Release();
         return nullptr;
     }
     if (note && !chosen.empty()) note(ctx, ("Asked for " + asked + ", as chosen in Setup").c_str());
     else if (note && !detect) note(ctx, "This input can't tell which format is coming in, so Spotter asked for 1080i59.94");
-    return new DLCapture{found, input, cb};
+    return new DLCapture{input, cb};
 }
 
 extern "C" void dl_close(DLCapture *c) {
@@ -364,6 +415,5 @@ extern "C" void dl_close(DLCapture *c) {
     c->input->DisableVideoInput();
     c->input->Release();
     c->callback->Release();
-    c->deckLink->Release();
     delete c;
 }
