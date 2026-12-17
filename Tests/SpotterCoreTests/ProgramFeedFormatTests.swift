@@ -100,6 +100,21 @@ final class DeckLinkDriverTests: XCTestCase {
         XCTAssertEqual(DeckLinkDirect.driverNote, "version 0.0 (pretend)")
     }
 
+    /// Blackmagic's driver can crash the app when a device is let go of (it did in 0.16.0), so
+    /// looking inputs up, over and over, must never let go of one.
+    func testInputsAreNeverLetGoOf() throws {
+        let library = try XCTUnwrap(dlopen(XCTUnwrap(Self.framework) + "/DeckLinkAPI", RTLD_NOW))
+        let closed = unsafeBitCast(try XCTUnwrap(dlsym(library, "FakeDeckLinkConnectionsClosed")), to: (@convention(c) () -> Int32).self)
+        for _ in 0..<50 {
+            XCTAssertEqual(DeckLinkDirect.inputNames().count, 2)
+            XCTAssertFalse(DeckLinkDirect.formats("DeckLink Fake (1)").isEmpty)
+            XCTAssertNotNil(DeckLinkDirect().open("DeckLink Fake (2)"))   // another app has it
+            XCTAssertNotNil(DeckLinkDirect().open("No such input"))
+        }
+        XCTAssertNil(pictures("DeckLink Fake (1)", format: nil, seconds: 0.2).error)
+        XCTAssertEqual(closed(), 0)
+    }
+
     func testAnInputListsItsFormats() {
         XCTAssertEqual(DeckLinkDirect.formats("DeckLink Fake (1)"),
                        ["486i59.94", "1080p23.98", "1080p29.97", "1080i50", "1080i59.94", "1080p59.94", "720p59.94"])

@@ -18,8 +18,10 @@ final class DeckLinkDirect: @unchecked Sendable {
     /// For tests: load a pretend driver from this folder (scripts/fake-decklink.sh builds one).
     static func useDriver(at path: String) { dl_use_framework(path) }
 
-    /// The driver's input names ("DeckLink Quad (8)").
-    static func inputNames() -> [String] { lines(dl_input_names()) }
+    /// The driver's input names ("DeckLink Quad (8)"), in order.
+    static func inputNames() -> [String] {
+        lines(dl_input_names()).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
 
     /// The formats an input can take in, as people write them ("1080i59.94").
     static func formats(_ name: String) -> [String] { lines(dl_input_formats(name)) }
