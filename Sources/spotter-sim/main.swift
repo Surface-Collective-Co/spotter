@@ -17,6 +17,12 @@ import SpotterCore
 //   spotter-sim atem --port 9910 [--inputs 4] [--lyrics-key 1] [--lose-every 5]
 //       A pretend Blackmagic ATEM. --panel-spoils 10 changes the lyrics settings after 10 seconds, the
 //       way someone at its panel might; --panel-lyrics 12 turns lyrics on and --panel-lyrics-off 20 off.
+//       It records and streams too (--no-recorder for one that can't): --minutes 120, --speed 60, --no-disk,
+//       --panel-stops 30, --stream-drops 30 and --stream-back 60.
+//   spotter-sim hyperdeck --port 9993 [--minutes 120,60] [--speed 60]
+//       A pretend Blackmagic HyperDeck with room for that many minutes on each disk, filling up that many
+//       times faster than real. What can go wrong: --no-disk, --remote-off, --full, --ignores-record, and
+//       after so many seconds --panel-stops, --no-picture, --disk-out or --unplug.
 //   spotter-sim watch    --rtsp URL --visca-port N [--seconds 20]
 //       Runs Spotter's own follow logic headless against a camera and prints how well it framed.
 //   spotter-sim detect   image.jpg
@@ -45,6 +51,7 @@ switch args.first {
 case "camera": runCamera()
 case "switcher": runSwitcher()
 case "atem": runAtem()
+case "hyperdeck": runHyperDeck()
 case "watch": runWatch()
 case "detect": runDetect()
 case "play-move": runPlayMove()
@@ -54,7 +61,7 @@ case "survey-find": await runSurveyFind()
 case "feed-check": runFeedCheck()
 case "feed-input": runFeedInput()
 default:
-    print("usage: spotter-sim camera|switcher|atem|watch|detect … (see the top of main.swift)")
+    print("usage: spotter-sim camera|switcher|atem|hyperdeck|watch|detect … (see the top of main.swift)")
     exit(2)
 }
 

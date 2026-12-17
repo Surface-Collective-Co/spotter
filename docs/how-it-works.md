@@ -42,6 +42,14 @@ nothing moves. AV-2000 models answer like a Marshall, so their video path tells 
 The app asks for a `SwitcherAction` (take, preview, key on, repair the lyrics key, ...) and a `SwitcherLink`
 turns it into what that make understands. Both feed the same `TallyBoard`.
 
+## Recording
+- `HyperDeckClient`: Blackmagic's HyperDeck Ethernet Protocol, TCP 9993. It asks for the transport once a second and the
+  disks every fifth time, so a press on the recorder itself shows too. `record` only returns once the recorder says so.
+- The ATEM's own recorder and stream are `RcTM`/`RTMS` and `StrR`/`StRS`. `SRSU` carries the stream key after the
+  service's name: `AtemState` reads the first 64 bytes and nothing more. Keep it that way.
+- `RecordingWatch` (pure, unit-tested) decides every warning. Nothing in Spotter starts or stops a recording or stream
+  unless a person asked for it.
+
 ## Blackmagic ATEM
 - UDP 9910, the protocol ATEM Software Control uses. Blackmagic doesn't publish it; layouts follow the MIT-licensed
   atem-connection library. `AtemTests` decodes recordings of real switchers (`Tests/SpotterCoreTests/AtemRecordings`).

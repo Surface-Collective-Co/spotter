@@ -28,6 +28,8 @@ final class ConnectorCoverageTests: XCTestCase {
             ("CompanionConfig", settings.companion),
             ("LearnConfig", LearnConfig()),
             ("DiscoveryConfig", DiscoveryConfig()),
+            ("RecordingConfig", RecordingConfig()),
+            ("HyperDeckConfig", HyperDeckConfig(name: "x", host: "")),
         ]
         return samples.flatMap { type, value in
             Mirror(reflecting: value).children.compactMap { $0.label.map { "\(type).\($0)" } }

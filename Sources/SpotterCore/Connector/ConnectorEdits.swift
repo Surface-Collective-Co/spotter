@@ -309,6 +309,36 @@ public enum ConnectorEdits {
         return said
     }
 
+    // MARK: Recording
+
+    public static func recording(_ c: inout RecordingConfig, _ a: ToolArgs) throws -> [String] {
+        var n = c
+        var said: [String] = []
+        if a.has("hyperdecks") {
+            guard let list = a.objects("hyperdecks") else { throw EditProblem("Send hyperdecks as a list (empty for none).") }
+            var decks: [HyperDeckConfig] = []
+            for item in list {
+                guard let name = item.string("name"), !name.isEmpty else { throw EditProblem("Every HyperDeck needs a name.") }
+                guard !decks.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { throw EditProblem("Two HyperDecks are both called “\(name)”.") }
+                var deck = c.hyperDecks.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? HyperDeckConfig(name: name, host: "")
+                deck.name = name
+                if let host = item.string("address") { deck.host = host }
+                guard !deck.host.isEmpty else { throw EditProblem("“\(name)” needs its address.") }
+                if let port = try ranged(item, "control_port", 1...65535, "control_port") { deck.port = port }
+                decks.append(deck)
+            }
+            n.hyperDecks = decks
+            said.append(decks.isEmpty ? "no HyperDecks" : "HyperDecks: " + decks.map { "\($0.name) at \($0.host)" }.joined(separator: ", "))
+        }
+        if let v = try flag(a, "record_on_atem") { n.atemRecords = v; said.append(v ? "the ATEM records too" : "the ATEM doesn't record") }
+        if let v = try flag(a, "stream_from_atem") { n.atemStreams = v; said.append(v ? "Go live button for the ATEM's stream" : "no Go live button") }
+        if let v = try ranged(a, "warn_when_minutes_left", RecordingConfig.lowDiskRange, "warn_when_minutes_left") {
+            n.lowDiskMinutes = v; said.append("warns under \(v) minutes of disk")
+        }
+        c = n
+        return said
+    }
+
     public static func remoteControl(_ r: inout RemoteControlConfig, _ a: ToolArgs) throws -> [String] {
         var n = r
         var said: [String] = []

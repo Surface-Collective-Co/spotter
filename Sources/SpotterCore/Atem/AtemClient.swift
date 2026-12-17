@@ -43,6 +43,25 @@ public final class AtemLive: @unchecked Sendable {
 
         public func isKeyOn(_ n: Int, me: Int) -> Bool { fading[n] ?? state.isKeyOn(n, me: me) }
         public func isFading(_ n: Int) -> Bool { fading[n] != nil }
+
+        /// Its own recorder, said the way any recorder's is.
+        public var recorder: RecorderReport {
+            var r = RecorderReport()
+            r.connected = connected
+            r.problem = problem
+            r.model = state.model
+            r.isRecording = state.recorder?.isRecording ?? false
+            r.secondsLeft = state.recorder?.secondsLeft
+            r.fault = state.recorder == nil && connected ? .cantRecord : state.recorder?.fault
+            return r
+        }
+
+        public var stream: StreamReport {
+            var s = state.stream ?? StreamReport()
+            s.connected = connected
+            s.canStream = state.stream != nil || !connected
+            return s
+        }
     }
     private let lock = NSLock()
     private var value = Snapshot()
@@ -204,6 +223,35 @@ public actor AtemClient: SwitcherLink {
         case .repairKey(let repair): try await putBack(repair)
         }
         return false
+    }
+
+    // MARK: - Recording and streaming
+
+    /// Starts or stops the ATEM's own recorder, and returns once it says it has. It doesn't wait
+    /// its turn behind a camera change: the two have nothing to do with each other.
+    public func record(_ on: Bool) async throws {
+        do { try await waitUntilReady() } catch { throw RecorderError.unreachable }
+        guard let now = state.recorder else { throw RecorderError.fault(.cantRecord) }
+        guard now.isRecording != on else { return }
+        do { try await transmit([.record(on)]) } catch { throw RecorderError.unreachable }
+        if await wait(upTo: 5, until: { $0.recorder?.isRecording == on }) { return }
+        try Task.checkCancellation()
+        guard phase == .ready else { throw RecorderError.unreachable }
+        if on, let fault = state.recorder?.fault { throw RecorderError.fault(fault) }
+        throw on ? RecorderError.didNotStart : .didNotStop
+    }
+
+    /// Goes live with whatever the ATEM is set up to stream to, or ends it. Returns once it's on its way.
+    public func stream(_ on: Bool) async throws {
+        do { try await waitUntilReady() } catch { throw RecorderError.unreachable }
+        guard state.stream != nil else { throw RecorderError.cantStream }
+        let going: (AtemState) -> Bool = { $0.stream?.phase == .live || $0.stream?.phase == .connecting }
+        guard going(state) != on else { return }
+        do { try await transmit([.stream(on)]) } catch { throw RecorderError.unreachable }
+        if await wait(upTo: 5, until: { going($0) == on }) { return }
+        try Task.checkCancellation()
+        guard phase == .ready else { throw RecorderError.unreachable }
+        throw on ? RecorderError.didNotGoLive : .didNotEnd
     }
 
     private func checkMixEffect() throws {

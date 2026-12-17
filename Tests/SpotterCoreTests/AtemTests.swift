@@ -55,6 +55,9 @@ final class AtemTests: XCTestCase {
         XCTAssertEqual(s.look(5, me: 1)?.fill, 3210)
         XCTAssertTrue(s.look(4, me: 1)?.chroma?.count == 11)
         XCTAssertNotNil(s.sources[6000])
+        XCTAssertEqual(s.recorder, .init(isRecording: false, fault: nil, secondsLeft: 35_563))
+        XCTAssertEqual(s.stream?.phase, .off)
+        XCTAssertEqual(s.stream?.service, "YouTube RTMP")
     }
 
     func testUnderstandsOlderAndBiggerSwitchers() throws {
@@ -71,7 +74,7 @@ final class AtemTests: XCTestCase {
 
     func testCutShortReportsDoNoHarm() {
         var s = AtemState()
-        for name in ["_ver", "_pin", "_top", "InPr", "PrgI", "PrvI", "TrSS", "TrPs", "TMxP", "KeOn", "KeBP", "KeLm", "KACk", "DskB", "DskP", "DskS", "TlSr", "MPrp"] {
+        for name in ["_ver", "_pin", "_top", "InPr", "PrgI", "PrvI", "TrSS", "TrPs", "TMxP", "KeOn", "KeBP", "KeLm", "KACk", "DskB", "DskP", "DskS", "TlSr", "MPrp", "RTMS", "StRS", "SRSU"] {
             for n in 0..<5 { s.apply(AtemCommand(name, [UInt8](repeating: 0xff, count: n))) }
         }
         XCTAssertFalse(s.isComplete)

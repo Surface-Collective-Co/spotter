@@ -129,6 +129,21 @@ final class AppModel {
     }
     private(set) var remoteControlProblem: String?
 
+    // Recording and going live (AppModel+Recording.swift).
+    var recorders: [RecordingWatch.Recorder] = []
+    var stream: StreamReport?
+    var recordingWarnings: [RecordingWarning] = []
+    /// What the last press couldn't do.
+    var recordingMessage: String?
+    var recordingBusy = false
+    var streamBusy = false
+    /// How long it's been going, if Spotter saw it start.
+    var recordingSeconds: Int?
+    var streamSeconds: Int?
+    @ObservationIgnored var recordingWatch = RecordingWatch()
+    @ObservationIgnored var decks: [UUID: HyperDeckClient] = [:]
+    @ObservationIgnored var firstPress: (what: String, at: Double)?
+
     // Learning the room (AppModel+Room.swift).
     var roomLearningSince: Date?
     var roomReadings = 0
@@ -255,6 +270,7 @@ final class AppModel {
         for c in settings.cameras { startOperator(c) }
         applyMode()
         restartSwitcher()
+        restartRecorders()
         restartProPresenter()
         restartRemoteControl()
         restartCompanion()
@@ -294,7 +310,7 @@ final class AppModel {
         snapshots = s
         // A third of the refreshes: four comparisons a second.
         programTicks += 1
-        if programTicks % 3 == 0 { tickProgramFeed() }
+        if programTicks % 3 == 0 { tickProgramFeed(); updateRecording() }
         let receiving = tally.isReceiving()
         if receiving != tallyIsReceiving {
             tallyIsReceiving = receiving
@@ -721,12 +737,12 @@ final class AppModel {
         scanningNetwork = true
         lastScanRange = range
         lastScanNote = "Looking through \(hosts.count) addresses on your network…"
-        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber()).scan(hosts: hosts)
+        let found = await DeviceScanner(prober: NWPortProber(), detector: CameraDetector(), atem: NWAtemProber(), hyperDeck: NWHyperDeckProber()).scan(hosts: hosts)
         scanningNetwork = false
         discoveredDevices = found
         let fresh = found.filter { !alreadyAdded($0) }.count
         if found.isEmpty {
-            lastScanNote = "No cameras or switchers answered on your network\(selfIP.map { " (this Mac is \($0))" } ?? "")."
+            lastScanNote = "No cameras, switchers or recorders answered on your network\(selfIP.map { " (this Mac is \($0))" } ?? "")."
         } else {
             lastScanNote = "Found \(found.count) device\(found.count == 1 ? "" : "s")"
                 + (fresh == 0 ? ", all already added." : ", \(fresh) new.")
@@ -760,6 +776,13 @@ final class AppModel {
             s.enabled = true
             updateSwitcher(s)
             return "Set the switcher to \(d.host) and turned it on."
+        case .recorder:
+            var c = settings.recording
+            let n = (1...).first { n in !c.hyperDecks.contains { $0.name == (n == 1 ? "HyperDeck" : "HyperDeck \(n)") } }!
+            let deck = HyperDeckConfig(name: n == 1 ? "HyperDeck" : "HyperDeck \(n)", host: d.host, port: d.controlPort ?? Int(HyperDeckClient.defaultPort))
+            c.hyperDecks.append(deck)
+            updateRecordingSettings(c)
+            return "Added \(deck.name) at \(d.host). The Record button starts it."
         }
     }
 
@@ -1224,6 +1247,18 @@ final class AppModel {
                 return (false, "{\"ok\":false,\"error\":\"automatic switching needs the Setup setting on, Worship mode and one confirmed live camera\"}")
             }
             return (true, "{\"ok\":true,\"autoSwitchWorship\":\(autoArmed)}")
+        case .record(let on):
+            guard !recorders.isEmpty else { return (false, "{\"ok\":false,\"error\":\"no recorder is set up (Setup > Recording)\"}") }
+            guard on || pressedTwice("record") else { return (false, "{\"ok\":false,\"error\":\"press again within 5 seconds to stop recording\"}") }
+            guard !recordingBusy else { return (false, "{\"ok\":false,\"error\":\"still busy with the last press\"}") }
+            if on { startRecording() } else { stopRecording() }
+            return (true, "{\"ok\":true}")
+        case .stream(let on):
+            guard stream != nil else { return (false, "{\"ok\":false,\"error\":\"going live is not set up (Setup > Recording)\"}") }
+            guard pressedTwice("stream \(on)") else { return (false, "{\"ok\":false,\"error\":\"press again within 5 seconds to \(on ? "go live" : "end the stream")\"}") }
+            guard !streamBusy else { return (false, "{\"ok\":false,\"error\":\"still busy with the last press\"}") }
+            if on { goLive() } else { endStream() }
+            return (true, "{\"ok\":true}")
         case .key(let k, let on):
             guard switcher.make.keys.contains(k) else { return (false, "{\"ok\":false,\"error\":\"there is no key \(k)\"}") }
             if let on {
@@ -1264,6 +1299,9 @@ final class AppModel {
             "mode": settings.mode.rawValue,
             "tallyReceiving": tallyIsReceiving,
             "suggestedInput": suggestedInput as Any,
+            "recording": isRecording,
+            "live": isStreaming,
+            "recordingWarnings": recordingWarnings.map(\.text),
             "cameras": cams,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),

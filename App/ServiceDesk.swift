@@ -62,6 +62,16 @@ struct ServiceDesk: View {
                     }
                 }
             }
+            if !model.recorders.isEmpty || model.stream != nil {
+                Section("Recording") {
+                    ForEach(model.recorders, id: \.id) { r in
+                        let ready = r.report.connected && r.report.fault == nil
+                        Label("\(r.name): \(model.describe(r.report))", systemImage: ready ? "checkmark.circle.fill" : "exclamationmark.triangle")
+                            .foregroundStyle(ready ? Palette.preview : Palette.accent)
+                    }
+                    if let s = model.stream { Text("Live stream: \(model.describe(s))") }
+                }
+            }
             Section("Recovery wide shots") {
                 ForEach(ServiceMode.allCases.filter { $0 != .manual }) { mode in
                     shotPicker(mode.title, selection: Binding(

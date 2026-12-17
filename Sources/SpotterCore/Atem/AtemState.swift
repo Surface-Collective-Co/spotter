@@ -89,6 +89,15 @@ public struct AtemState: Equatable, Sendable {
         var keys: [Int: Key] = [:]
     }
 
+    /// An ATEM's own recorder.
+    public struct Recorder: Equatable, Sendable {
+        public var isRecording = false
+        public var isStopping = false
+        public var fault: RecorderReport.Fault?
+        /// How much more fits on its disks, added up.
+        public var secondsLeft: Int?
+    }
+
     public internal(set) var model = ""
     /// The protocol's version: 2.29 came with ATEM software 8.0.1.
     var version = (major: 0, minor: 0)
@@ -100,6 +109,10 @@ public struct AtemState: Equatable, Sendable {
     var downstream: [Int: DownstreamKey] = [:]
     /// Sources showing on the program output right now, keys included.
     var onProgram: Set<Int> = []
+    /// Its own recorder and live stream; nil on an ATEM that has none.
+    public internal(set) var recorder: Recorder?
+    public internal(set) var stream: StreamReport?
+    private var streamService = ""
     /// The whole first report has arrived.
     public internal(set) var isComplete = false
 
@@ -108,7 +121,7 @@ public struct AtemState: Equatable, Sendable {
     public static func == (a: AtemState, b: AtemState) -> Bool {
         a.model == b.model && a.version == b.version && a.mixEffectCount == b.mixEffectCount && a.sources == b.sources
             && a.macros == b.macros && a.outputs == b.outputs && a.mes == b.mes && a.downstream == b.downstream
-            && a.onProgram == b.onProgram && a.isComplete == b.isComplete
+            && a.onProgram == b.onProgram && a.isComplete == b.isComplete && a.recorder == b.recorder && a.stream == b.stream
     }
 
     /// From ATEM software 8.0.1, downstream keys are told which way to go, and report it.
@@ -166,6 +179,31 @@ public struct AtemState: Equatable, Sendable {
             onProgram = Set((0..<n).filter { d.u8(4 + $0 * 3) & 1 == 1 }.map { d.u16(2 + $0 * 3) })
         case "MPrp" where d.count >= 8:
             macros[d.u16(0)] = d.u8(2) == 0 ? nil : d.text(8, d.u16(4))
+        case "RTMS" where d.count >= 2:
+            let bits = d.u16(0)
+            var r = Recorder()
+            r.isRecording = bits & 0x01 != 0
+            r.isStopping = bits & 0x80 != 0
+            // 2 says all is well. Nothing set at all means there's no disk.
+            if bits & 0x04 != 0 { r.fault = .diskFull }
+            else if bits & 0x08 != 0 { r.fault = .diskError }
+            else if bits & 0x10 != 0 { r.fault = .unformatted }
+            else if bits & 0x20 != 0 { r.fault = .droppingFrames }
+            else if bits & 0x02 == 0, !r.isRecording { r.fault = bits & 0x8000 != 0 ? .diskError : .noDisk }
+            // Older software leaves the time out; all ones means it doesn't know.
+            if d.count >= 8, d.u32(4) != 0xffff_ffff { r.secondsLeft = d.u32(4) }
+            recorder = r
+        case "StRS" where d.count >= 2:
+            let bits = d.u16(0)
+            var s = StreamReport()
+            s.phase = bits & 0x20 != 0 ? .stopping : bits & 0x02 != 0 ? .connecting : bits & 0x04 != 0 ? .live : .off
+            s.failed = bits & 0x8010 != 0
+            s.service = streamService
+            stream = s
+        case "SRSU":
+            // The address and the stream key come after the name. They're secret, so they're never kept.
+            streamService = d.text(0, 64)
+            stream?.service = streamService
         case "InCm": isComplete = true
         default: break
         }

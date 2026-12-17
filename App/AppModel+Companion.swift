@@ -141,6 +141,7 @@ extension AppModel {
             .withLearn(.init(on: isLearningService, status: learnLine, headline: latestLearn?.outcome?.report.headline,
                              coaching: latestLearn?.outcome?.report.coaching))
             .withFixLyrics(fixLyricsTitle, warning: lyricsWarning)
+            .withRecording(companionRecording)
     }
 
     private func perform(_ action: CompanionAction) -> HTTPResponse {
@@ -159,6 +160,20 @@ extension AppModel {
                 return .json(409, ["ok": false, "needsConfirm": true, "error": warning])
             }
             take(source)
+        case .record(let on, let confirmed), .stream(let on, let confirmed):
+            var forStream = false
+            if case .stream = action { forStream = true }
+            guard forStream ? stream != nil : !recorders.isEmpty else { return .error(400, "That isn't set up in Spotter (Setup → Recording).") }
+            if !confirmed, let ask = recordingQuestion(stream: forStream, on: on) {
+                return .json(409, ["ok": false, "needsConfirm": true, "error": ask.text, "okLabel": ask.ok])
+            }
+            guard !(forStream ? streamBusy : recordingBusy) else { return .error(503, Self.stillBusy) }
+            switch (forStream, on) {
+            case (true, true): goLive()
+            case (true, false): endStream()
+            case (false, true): startRecording()
+            case (false, false): stopRecording()
+            }
         case .cut: cutToNext()
         case .auto: transitionNext()
         case .fadeToBlack:

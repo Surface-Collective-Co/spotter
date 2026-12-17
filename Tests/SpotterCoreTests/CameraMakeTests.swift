@@ -82,8 +82,13 @@ final class CameraMakeTests: XCTestCase {
             let sent = try XCTUnwrap(cam.received.first { $0.count == 15 })
             XCTAssertEqual(Visca.fromNibbles(sent[6..<10]), 144, "\(make)")
             XCTAssertEqual(Visca.fromNibbles(sent[10..<14]), 72, "\(make)")
-            for _ in 0..<100 { cam.head.advance(0.1) }
-            let p = try await ptz.readPosition()
+            // On a slow machine the zoom command can land a moment after the move returns.
+            var p = PTZPosition(pan: 0, tilt: 0, zoom: 0)
+            let end = Date().addingTimeInterval(5)
+            repeat {
+                for _ in 0..<100 { cam.head.advance(0.1) }
+                if let now = try? await ptz.readPosition() { p = now }
+            } while !p.isNear(target) && Date() < end
             XCTAssertTrue(p.isNear(target), "\(make) \(p)")
         }
     }

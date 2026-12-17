@@ -38,6 +38,15 @@ public enum ConnectorCoverage {
         "SpotterSettings.discovery": .tool("find_devices"),
         "DiscoveryConfig.scanOnLaunch": .tool("find_devices"),
         "SpotterSettings.factoryPasswordCameras": .internalOnly,
+        "SpotterSettings.recording": .tool("change_recording"),
+        "RecordingConfig.hyperDecks": .tool("change_recording"),
+        "RecordingConfig.atemRecords": .tool("change_recording"),
+        "RecordingConfig.atemStreams": .tool("change_recording"),
+        "RecordingConfig.lowDiskMinutes": .tool("change_recording"),
+        "HyperDeckConfig.id": .internalOnly,
+        "HyperDeckConfig.name": .tool("change_recording"),
+        "HyperDeckConfig.host": .tool("change_recording"),
+        "HyperDeckConfig.port": .tool("change_recording"),
 
         // Each camera
         "CameraConfig.id": .internalOnly,
@@ -161,6 +170,7 @@ public enum ConnectorCoverage {
 
     /// Things that aren't stored settings but stay on the Mac too, for get_spotter to say.
     public static let alsoOnTheMac = [
+        "Where an ATEM streams to, and its stream key, are set on the ATEM with Blackmagic's own software. Spotter never reads the key.",
         "Camera passwords and the Claude key for Spotter's own AI features are typed on the Mac, so they never pass through a chat.",
     ]
 

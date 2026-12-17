@@ -3,9 +3,9 @@ import Foundation
 import Network
 #endif
 
-/// A camera or switcher Spotter found by looking around the local network.
+/// A camera, switcher or recorder Spotter found by looking around the local network.
 public struct FoundDevice: Codable, Identifiable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case camera, switcher }
+    public enum Kind: String, Codable, Sendable { case camera, switcher, recorder }
     public var kind: Kind
     public var host: String
     /// A friendly label, e.g. "Camera at 192.168.1.42".
@@ -14,7 +14,7 @@ public struct FoundDevice: Codable, Identifiable, Hashable, Sendable {
     public var detail: String
     /// For a camera: the control port to try (VISCA over IP).
     public var viscaPort: Int?
-    /// For a switcher: the control port.
+    /// For a switcher or recorder: the control port.
     public var controlPort: Int?
     /// For a switcher: who made it.
     public var switcherMake: SwitcherMake?
@@ -67,12 +67,14 @@ public struct DeviceScanner: Sendable {
     let detector: CameraDetector?
     /// Asks each address whether it's an ATEM (nil: don't ask). They don't answer on any TCP port.
     let atem: AtemProber?
-    public init(prober: PortProber, detector: CameraDetector? = nil, atem: AtemProber? = nil) {
-        self.prober = prober; self.detector = detector; self.atem = atem
+    /// Asks each address whether it's a HyperDeck (nil: don't ask).
+    let hyperDeck: HyperDeckProber?
+    public init(prober: PortProber, detector: CameraDetector? = nil, atem: AtemProber? = nil, hyperDeck: HyperDeckProber? = nil) {
+        self.prober = prober; self.detector = detector; self.atem = atem; self.hyperDeck = hyperDeck
     }
 
     /// Knocks on every host's camera and switcher ports (bounded so it never floods the network)
-    /// and returns what answered, cameras and switchers, in address order.
+    /// and returns what answered, in address order.
     public func scan(hosts: [String], timeoutMs: Int = 500, concurrency: Int = 48) async -> [FoundDevice] {
         struct Probe: Sendable { let host: String; let port: UInt16; let isCamera: Bool }
         var probes: [Probe] = []
@@ -116,6 +118,17 @@ public struct DeviceScanner: Sendable {
             }
         }
 
+        var decks: [String: String] = [:]
+        if let hyperDeck {
+            for start in stride(from: 0, to: hosts.count, by: window) {
+                let slice = hosts[start..<min(start + window, hosts.count)]
+                await withTaskGroup(of: (String, String?).self) { group in
+                    for h in slice { group.addTask { (h, await hyperDeck.hyperDeck(host: h, timeoutMs: timeoutMs)) } }
+                    for await (h, model) in group { decks[h] = model }
+                }
+            }
+        }
+
         // Only Marshalls use their own video port; the usual one could be any make.
         var makes: [String: CameraMake] = [:]
         if let detector {
@@ -145,6 +158,11 @@ public struct DeviceScanner: Sendable {
                 devices.append(FoundDevice(kind: .switcher, host: h, name: "ATEM switcher at \(h)",
                                            detail: "answers the way a Blackmagic ATEM does",
                                            controlPort: SwitcherMake.atem.defaultPort, switcherMake: .atem))
+            }
+            if let model = decks[h] {
+                devices.append(FoundDevice(kind: .recorder, host: h, name: "\(model) at \(h)",
+                                           detail: "answers the way a Blackmagic HyperDeck does",
+                                           controlPort: Int(HyperDeckClient.defaultPort)))
             }
         }
         return devices
