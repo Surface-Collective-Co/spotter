@@ -144,12 +144,19 @@ final class RecordingWatchTests: XCTestCase {
         XCTAssertEqual(w.update(facts([report()]), now: 1), ["Deck 1 stopped recording"])
         _ = w.update(facts([report()]), now: 100)
         XCTAssertEqual(w.warnings, [])
-        // A stop that failed leaves the watch on.
+        // When Stop didn't work, stopping it by hand soon after is no surprise.
         _ = w.update(facts([report(true)]), now: 101)
         w.expectStop()
         w.stopFailed("0")
         _ = w.update(facts([report(true)]), now: 102)
-        _ = w.update(facts([report()]), now: 103)
+        XCTAssertEqual(w.update(facts([report()]), now: 160), ["Deck 1 stopped recording"])
+        XCTAssertEqual(w.warnings, [])
+        // Much later it is one.
+        _ = w.update(facts([report(true)]), now: 170)
+        w.expectStop()
+        w.stopFailed("0")
+        _ = w.update(facts([report(true)]), now: 171)
+        _ = w.update(facts([report()]), now: 600)
         XCTAssertEqual(w.warnings.count, 1)
     }
 

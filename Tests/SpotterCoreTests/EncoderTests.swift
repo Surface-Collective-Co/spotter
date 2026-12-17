@@ -142,23 +142,136 @@ final class EncoderTests: XCTestCase {
     func testWarningsNameTheDeviceAndSlowInternet() {
         func facts(_ phase: StreamReport.Phase, buffer: Int? = nil) -> RecordingWatch.Facts {
             var s = StreamReport()
-            s.connected = true; s.phase = phase; s.device = "Web Presenter"; s.bufferPercent = buffer; s.seconds = phase == .live ? 100 : nil
+            s.connected = true; s.phase = phase; s.device = "Web Presenter"; s.bufferPercent = buffer; s.seconds = phase == .live && buffer == 5 ? 100 : nil
             return .init(recorders: [], stream: s, mode: .worship)
         }
         var w = RecordingWatch()
         _ = w.update(facts(.live, buffer: 5), now: 1000)
         XCTAssertEqual(w.streamingSince, 900, "it says how long it's been live")
         XCTAssertEqual(w.warnings, [])
-        XCTAssertEqual(w.update(facts(.live, buffer: 60), now: 1001), ["The internet is too slow for the live stream"])
+        XCTAssertEqual(w.update(facts(.live, buffer: 60), now: 1001), [], "what piled up in a dropout is still going out")
+        XCTAssertEqual(w.warnings, [])
+        XCTAssertEqual(w.update(facts(.live, buffer: 60), now: 1011), ["The internet is too slow for the live stream"])
         XCTAssertEqual(w.warnings.first?.level, .notice)
-        XCTAssertEqual(w.update(facts(.live, buffer: 90), now: 1002), [])
+        XCTAssertEqual(w.update(facts(.live, buffer: 90), now: 1012), [])
         XCTAssertEqual(w.warnings.first?.level, .serious)
-        _ = w.update(facts(.connecting), now: 1003)
+        _ = w.update(facts(.connecting), now: 1013)
         XCTAssertEqual(w.warnings.map(\.text), ["The live stream dropped. The Web Presenter is trying to reconnect."])
         // Switching to another one isn't the stream stopping.
         w.forgetStream()
-        XCTAssertEqual(w.update(facts(.off), now: 1004), [])
+        XCTAssertEqual(w.update(facts(.off), now: 1014), [])
         XCTAssertEqual(w.warnings, [])
+    }
+
+    private func facts(_ phase: StreamReport.Phase, connected: Bool = true, seconds: Int? = nil, interrupted: Bool = false) -> RecordingWatch.Facts {
+        var s = StreamReport()
+        s.connected = connected; s.phase = phase; s.device = "Web Presenter"; s.seconds = seconds; s.interrupted = interrupted
+        return .init(recorders: [], stream: s, mode: .worship)
+    }
+
+    func testEndingItByHandAfterEndDidntWork() {
+        var w = RecordingWatch()
+        _ = w.update(facts(.live), now: 0)
+        w.expectStreamEnd()
+        w.streamEndFailed()
+        _ = w.update(facts(.live), now: 1)
+        XCTAssertEqual(w.update(facts(.off), now: 60), ["The live stream ended"])
+        XCTAssertEqual(w.warnings, [])
+        // The next one is watched as usual.
+        _ = w.update(facts(.live), now: 70)
+        _ = w.update(facts(.off), now: 80)
+        XCTAssertEqual(w.warnings.map(\.text), ["The live stream stopped, and nobody ended it in Spotter."])
+        // Long after End didn't work, it's a surprise again.
+        _ = w.update(facts(.live), now: 100)
+        w.expectStreamEnd()
+        w.streamEndFailed()
+        _ = w.update(facts(.live), now: 101)
+        _ = w.update(facts(.off), now: 1000)
+        XCTAssertEqual(w.warnings.count, 1)
+    }
+
+    func testOpenedDuringADropout() {
+        var w = RecordingWatch()
+        _ = w.update(facts(.connecting, interrupted: true), now: 0)
+        XCTAssertEqual(w.warnings.map(\.text), ["The live stream dropped. The Web Presenter is trying to reconnect."])
+    }
+
+    func testLostContactWhileGoingLive() {
+        var w = RecordingWatch()
+        _ = w.update(facts(.connecting), now: 0)
+        _ = w.update(facts(.connecting, connected: false), now: 2)
+        XCTAssertEqual(w.warnings.map(\.text), ["Lost contact with the Web Presenter, so Spotter can't tell whether you're live."])
+    }
+
+    func testTimeLiveFollowsTheDevice() {
+        var w = RecordingWatch()
+        _ = w.update(facts(.live, seconds: 3000), now: 5000)
+        _ = w.update(facts(.live, connected: false), now: 5010)
+        // Someone ended it and started again meanwhile.
+        _ = w.update(facts(.live, seconds: 120), now: 5200)
+        XCTAssertEqual(w.streamingSince, 5080)
+        _ = w.update(facts(.live, seconds: 121), now: 5202)
+        XCTAssertEqual(w.streamingSince, 5080, "doesn't jump back and forth by a second")
+    }
+
+    /// The cable comes out just before someone goes live: they're told it failed, so it has to stay failed.
+    func testAFailedGoLiveNeverHappensLater() async throws {
+        // A bare connection that gets filled up first, so what comes next waits on Spotter's side, as it
+        // does with the cable out.
+        let door = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(door) }
+        var room: Int32 = 2048  // asking for little stops it growing
+        setsockopt(door, SOL_SOCKET, SO_RCVBUF, &room, socklen_t(MemoryLayout<Int32>.size))
+        var at = sockaddr_in()
+        at.sin_family = sa_family_t(AF_INET)
+        at.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let port: UInt16 = withUnsafeMutablePointer(to: &at) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                guard Darwin.bind(door, $0, size) == 0, listen(door, 1) == 0, getsockname(door, $0, &size) == 0 else { return 0 }
+                return UnsafeRawPointer($0).assumingMemoryBound(to: sockaddr_in.self).pointee.sin_port.bigEndian
+            }
+        }
+        XCTAssertNotEqual(port, 0)
+        let client = EncoderClient(host: "127.0.0.1", port: port, patience: 1.5, pace: 0.2)
+        await client.start()
+        let line = accept(door, nil, nil)
+        defer { close(line) }
+        let hello = Array("STREAM STATE:\nStatus: Idle\n\n".utf8)
+        XCTAssertEqual(send(line, hello, hello.count, 0), hello.count)
+        await wait("connects") { client.live.now.connected }
+        for _ in 0..<11_000 { await client.send("STREAM STATE:\n\n") }
+        try await Task.sleep(for: .milliseconds(300))
+        do { try await client.stream(true); XCTFail("should fail") } catch { XCTAssertEqual(error as? RecorderError, .unreachable) }
+        await client.close()
+        try await Task.sleep(for: .milliseconds(300))
+        var patience = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(line, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
+        var heard = "", some = [UInt8](repeating: 0, count: 4096)
+        while case let n = recv(line, &some, some.count, 0), n > 0 { heard += String(decoding: some[..<n], as: UTF8.self) }
+        XCTAssertGreaterThan(heard.count, 50_000, "it was full")
+        XCTAssertLessThan(heard.count, 160_000, "and what was waiting never came")
+        XCTAssertFalse(heard.contains("Start"), "it would have gone live after all")
+    }
+
+    func testSaysWhatsAtTheAddress() async throws {
+        // Something that says hello the same way but doesn't stream, then something that says nothing.
+        var setup = FakeEncoder.Setup()
+        setup.isRouter = true
+        let router = FakeEncoder(setup)
+        let ready = expectation(description: "listening")
+        try router.start { ready.fulfill() }
+        await fulfillment(of: [ready], timeout: 5)
+        defer { router.stop() }
+        let client = EncoderClient(host: "127.0.0.1", port: router.port, patience: 0.6, pace: 0.1)
+        await client.start()
+        await wait("says it's something else") { client.live.now.problem == RecorderError.notAnEncoder.errorDescription }
+        await client.close()
+        router.unplug()
+        let other = EncoderClient(host: "127.0.0.1", port: router.port, patience: 0.6, pace: 0.1)
+        await other.start()
+        await wait("says nobody answers") { other.live.now.problem == RecorderError.unreachable.errorDescription }
+        await other.close()
     }
 
     func testSettings() throws {

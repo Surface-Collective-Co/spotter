@@ -10,6 +10,8 @@ public final class FakeEncoder: @unchecked Sendable {
         public var ignoresStart = false
         /// Can't make sense of "start".
         public var refusesStart = false
+        /// Says hello the same way but has no stream, as a Blackmagic router does.
+        public var isRouter = false
         public init() {}
     }
     public static let secretKey = "not-a-real-stream-key"
@@ -113,6 +115,7 @@ public final class FakeEncoder: @unchecked Sendable {
         c.start(queue: queue)
         clients[ObjectIdentifier(c)] = (c, [])
         guard !silent else { return }
+        if setup.isRouter { put("PROTOCOL PREAMBLE:\nVersion: 2.8\n\nVIDEOHUB DEVICE:\nDevice present: true\n\n", to: c); return }
         put("""
         PROTOCOL PREAMBLE:
         Version: 1.2

@@ -248,7 +248,9 @@ public actor HyperDeckClient {
     private func drop(_ problem: RecorderError) {
         // The first reason is the real one; what follows is only the line closing.
         if connection != nil || greeted { lastProblem = problem }
-        connection?.cancel()
+        // A plain cancel still delivers what's waiting to go out, so something a person was told
+        // failed could happen minutes later, when the cable is back.
+        connection?.forceCancel()
         connection = nil
         greeted = false
         let words = lastProblem.errorDescription

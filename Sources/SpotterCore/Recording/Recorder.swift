@@ -104,6 +104,8 @@ public struct StreamReport: Equatable, Sendable {
     public var canStream = true
     public var phase = Phase.off
     public var failed = false
+    /// It was live and lost its way out, rather than only just starting.
+    public var interrupted = false
     /// Where it goes, e.g. "YouTube". Never the stream key, which Spotter doesn't read.
     public var service = ""
     /// What streams, to say "the ATEM" or "the Web Presenter".
