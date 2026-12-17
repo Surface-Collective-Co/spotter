@@ -19,6 +19,9 @@ public enum RemoteCommand: Equatable, Sendable {
     case fixLyrics
     /// Learn mode's whole-service switch.
     case learn(Bool)
+    case record(Bool)
+    /// Go live, or end the stream.
+    case stream(Bool)
 }
 
 /// Pure HTTP path parser for Stream Deck / Bitfocus Companion / shortcut triggers.
@@ -72,6 +75,14 @@ public enum RemoteControlRouter {
             switch parts[1].lowercased() {
             case "on": return .learn(true)
             case "off": return .learn(false)
+            default: return nil
+            }
+        }
+        if parts.count == 2 && (parts[0] == "record" || parts[0] == "stream") {
+            let record = parts[0] == "record"
+            switch parts[1].lowercased() {
+            case "start": return record ? .record(true) : .stream(true)
+            case "stop": return record ? .record(false) : .stream(false)
             default: return nil
             }
         }

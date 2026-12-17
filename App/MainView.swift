@@ -43,6 +43,7 @@ struct MainView: View {
                     .padding(.horizontal, 20)
                     .padding(.bottom, compact ? 10 : 14)
                 ServiceControls().padding(.horizontal, 20).padding(.bottom, 4)
+                RecordingBar().padding(.horizontal, 20).padding(.bottom, 8)
                 CameraArea(bigCamera: bigCamera)
                     .padding(.horizontal, 20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

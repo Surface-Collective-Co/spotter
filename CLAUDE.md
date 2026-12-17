@@ -8,9 +8,9 @@ for church volunteers.
 ## Layout
 - `Sources/SpotterCore`: everything testable. VISCA over IP (`Visca/`), camera makes
   and the Canon driver (`Cameras/`), what any switcher can be asked (`Switcher/`), RossTalk + TSL tally
-  (`Ross/`), ATEM protocol, state and connection (`Atem/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
+  (`Ross/`), ATEM protocol, state and connection (`Atem/`), HyperDecks and recording warnings (`Recording/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
-  (`Director/`), settings (`Settings/`), practice camera + pretend cameras and ATEM (`Practice/`),
+  (`Director/`), settings (`Settings/`), practice camera + pretend cameras, ATEM and HyperDeck (`Practice/`),
   color, brightness, focus, saved looks and matching cameras (`Picture/`),
   phone companion web server, page, pairing and relay tunnel (`Companion/`), learn mode: recording, shot
   reading, judging operators' choices, shot styles, reports, adopting and undoing (`Learn/`), Claude connector:
@@ -18,7 +18,7 @@ for church volunteers.
 - `relay/relay.mjs`: the relay (plain Node, no packages) that lets phones and Claude reach a Spotter Mac
   from anywhere. The Mac only connects out (long polls). Each church runs its own (`relay/README.md`);
   none is built in. `server/` runs it in Docker next to an update server.
-- `Sources/spotter-sim`: pretend camera / switcher / headless follow check / detection check.
+- `Sources/spotter-sim`: pretend camera / switcher / recorder / headless follow check / detection check.
 - `App/`: the SwiftUI app. `project.yml` → `xcodegen generate` → `Spotter.xcodeproj` (not committed).
 - Behaviour decisions live in `OperatorBrain` (pure, unit-tested). Keep networking out of it.
 
@@ -34,10 +34,12 @@ for church volunteers.
   are converted inside their driver; what differs between makes lives in `CameraMake`.
 - The app never builds switcher commands itself: add a `SwitcherAction`, and teach both `RossTalk.lines(for:me:)` and
   `AtemClient`. `AtemTests.testRossLinesAreTheSameAsEver` pins what a Ross is sent. Nobody has tried an ATEM for real yet.
+- Recording and streaming: only a person starts or stops them, never Spotter itself; stopping and going live ask first. Never read,
+  show or commit an ATEM's stream key (`SRSU` after byte 64). Nobody has tried a HyperDeck for real yet.
 - `docs/compatibility.md` lists every model and whether it's been tested on a real one (README has the short
   version). Update both when support is added or someone reports back; never tick a check without a report or a record of it on real gear.
-  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, and `switcher-report.yml` the ATEM ones: change them together. A new
-  camera feature gets a new check. Reports arrive as issues labelled `camera report` or `switcher report`; close them once the table is updated.
+  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, `switcher-report.yml` the ATEM ones and `recorder-report.yml` the HyperDeck ones: change them together. A new
+  camera feature gets a new check. Reports arrive as issues labelled `camera report`, `switcher report` or `recorder report`; close them once the table is updated.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

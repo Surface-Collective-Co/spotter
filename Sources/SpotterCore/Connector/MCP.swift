@@ -28,7 +28,7 @@ public enum MCP {
     Spotter runs the PTZ cameras and video switcher at church. These tools can set up and change \
     everything in Spotter (cameras, saved shots and moves, what each camera does and how it frames \
     people in each part of the service, its color, brightness, focus and saved looks, the stage area, the switcher, the cue list and the other \
-    settings) and run a service (service moment, rehearsal, switcher, cues, who to follow). Every \
+    settings) and run a service (service moment, rehearsal, switcher, cues, recording, who to follow). Every \
     change is saved on the Spotter Mac straight away. Start with get_spotter; its \
     not_through_claude list says what can only be done on the Mac and why. Before saving a shot, \
     look_through_camera and aim_camera until the picture is right. Real cameras only move when no \

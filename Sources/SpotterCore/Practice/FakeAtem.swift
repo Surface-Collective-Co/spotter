@@ -14,6 +14,12 @@ public final class FakeAtem: @unchecked Sendable {
         public var loseEvery = 0
         /// Turns everyone away, as a switcher with too many connections does.
         public var isFull = false
+        /// Whether it can record and stream by itself, as a Mini Pro can.
+        public var canRecord = true
+        /// How long its disk can record for; nil is no disk.
+        public var secondsLeft: Int? = 7200
+        /// How much faster than real time the disk fills up.
+        public var speed = 1.0
         public init() {}
     }
 
@@ -41,6 +47,10 @@ public final class FakeAtem: @unchecked Sendable {
     private var silent = false
     private var log: [String] = []
     private var ticks = 0
+    private var diskLeft: Double?
+    private var goesLiveIn = 0.0
+    private static let streamsTo = "Pretend Tube"
+    private static let secretKey = "not-a-real-stream-key"
     /// Called with each command received and how things stand after it.
     public var onCommand: (@Sendable (String) -> Void)?
 
@@ -68,6 +78,11 @@ public final class FakeAtem: @unchecked Sendable {
         state.sources[3010] = .init(name: "Media Player 1", kind: 4, canTake: true)
         state.sources[3011] = .init(name: "Media Player 1 Key", kind: 5, canTake: true)
         state.sources[10010] = .init(name: "Program", kind: 128, canTake: false)
+        if setup.canRecord {
+            state.recorder = .init(isRecording: false, fault: setup.secondsLeft == nil ? .noDisk : nil)
+            state.stream = StreamReport()
+            diskLeft = setup.secondsLeft.map(Double.init)
+        }
     }
 
     public func start(port: UInt16 = 0, ready: (@Sendable () -> Void)? = nil) throws {
@@ -134,6 +149,25 @@ public final class FakeAtem: @unchecked Sendable {
         }
     }
 
+    public var isRecording: Bool { queue.sync { state.recorder?.isRecording == true } }
+    public var streamPhase: StreamReport.Phase? { queue.sync { state.stream?.phase } }
+
+    /// Someone presses REC or STOP on the ATEM itself.
+    public func panel(recording: Bool) { queue.sync { setRecording(recording) } }
+    /// The internet goes away: the stream drops, and the ATEM tries again until it's back.
+    public func internet(isUp: Bool) {
+        queue.sync {
+            guard let phase = state.stream?.phase, phase != .off else { return }
+            state.stream?.phase = isUp ? .live : .connecting
+            goesLiveIn = isUp ? 0 : .infinity
+            report([streamStatus()])
+        }
+    }
+    /// The stream ends for good, without anyone asking.
+    public func streamGivesUp() { queue.sync { state.stream?.phase = .off; report([streamStatus()]) } }
+    public func panelTakesDiskOut() { queue.sync { diskLeft = nil; setRecording(false) } }
+    public func panel(secondsLeft: Int) { queue.sync { diskLeft = Double(secondsLeft); report([recorderStatus()]) } }
+
     /// Stops answering, as if the cable came out.
     public func unplug() { queue.sync { silent = true } }
     /// Comes back after a power cut: nobody is connected any more.
@@ -162,6 +196,14 @@ public final class FakeAtem: @unchecked Sendable {
                 report([downstreamState(k), tally()])
             }
         }
+        if state.recorder?.isRecording == true, let left = diskLeft {
+            diskLeft = max(0, left - dt * setup.speed)
+            if diskLeft == 0 { setRecording(false) } else if ticks % 50 == 0 { report([recorderStatus()]) }
+        }
+        if state.stream?.phase == .connecting {
+            goesLiveIn -= dt
+            if goesLiveIn <= 0 { state.stream?.phase = .live; report([streamStatus()]) }
+        }
         for (id, client) in clients where client.greeted {
             if Date().timeIntervalSince(client.heard) > 5 {
                 client.connection.cancel()
@@ -177,6 +219,13 @@ public final class FakeAtem: @unchecked Sendable {
             // A quiet switcher still checks that everyone is there.
             if ticks % 25 == 0 { queueUp([], for: id) }
         }
+    }
+
+    private func setRecording(_ on: Bool) {
+        guard state.recorder != nil else { return }
+        state.recorder?.isRecording = on && (diskLeft ?? 0) > 0
+        state.recorder?.fault = diskLeft == nil ? .noDisk : diskLeft == 0 ? .diskFull : nil
+        report([recorderStatus()])
     }
 
     private func startTransition() {
@@ -282,11 +331,17 @@ public final class FakeAtem: @unchecked Sendable {
         case "CDsM" where state.downstream[k] != nil:
             state.downstream[k]!.mask = mask(4, 2)
             report(keyReports(k + 5))
+        case "RcTM": setRecording(d.u8(0) == 1)
+        case "StrR" where state.stream != nil:
+            goesLiveIn = 0.4
+            state.stream?.phase = d.u8(0) == 1 ? .connecting : .off
+            report([streamStatus()])
         default: break
         }
         let m = state.mes[0]!
         let on = (1...8).filter { state.isKeyOn($0, me: 1) }.map(SwitcherMake.atem.keyName)
-        onCommand?("\(c.name)   → program \(m.program), preview \(m.preview), on: \(on.isEmpty ? "no keys" : on.joined(separator: ", "))")
+        onCommand?("\(c.name)   → program \(m.program), preview \(m.preview), on: \(on.isEmpty ? "no keys" : on.joined(separator: ", "))"
+            + (state.recorder?.isRecording == true ? ", recording" : "") + (state.stream.map { $0.phase == .off ? "" : ", stream \($0.phase.rawValue)" } ?? ""))
     }
 
     // MARK: - Reports
@@ -300,6 +355,15 @@ public final class FakeAtem: @unchecked Sendable {
     private func transitionSettings() -> AtemCommand {
         let m = state.mes[0]!
         return .init("TrSS", [0, UInt8(m.nextStyle), UInt8(m.nextSelection), UInt8(m.nextStyle), UInt8(m.nextSelection), 0, 0, 0])
+    }
+    private func recorderStatus() -> AtemCommand {
+        let fault = switch state.recorder?.fault { case .noDisk: 0; case .diskFull: 4; default: 2 }
+        let left = diskLeft.map { Int($0) } ?? 0xffff_ffff
+        return .init("RTMS", AtemCommand.be(fault | (state.recorder?.isRecording == true ? 1 : 0)) + [0, 0] + AtemCommand.be(left >> 16) + AtemCommand.be(left))
+    }
+    private func streamStatus() -> AtemCommand {
+        let bits = switch state.stream?.phase { case .connecting: 2; case .live: 4; case .stopping: 32; default: 1 }
+        return .init("StRS", AtemCommand.be(bits) + [0, 0])
     }
     private func keyOnAir(_ k: Int) -> AtemCommand { .init("KeOn", [0, UInt8(k), state.mes[0]!.keys[k]!.onAir ? 1 : 0, 0]) }
     private func downstreamState(_ k: Int) -> AtemCommand {
@@ -356,6 +420,10 @@ public final class FakeAtem: @unchecked Sendable {
         for i in 0..<6 {
             let name = state.macros[i]
             out.append(.init("MPrp", AtemCommand.be(i) + [name == nil ? 0 : 1, 0] + AtemCommand.be(name?.utf8.count ?? 0) + [0, 0] + Array((name ?? "").utf8)))
+        }
+        if state.recorder != nil {
+            out += [.init("SRSU", padded(Self.streamsTo, 64) + padded("rtmp://example.invalid/live", 512) + padded(Self.secretKey, 512) + [UInt8](repeating: 0, count: 8)),
+                    streamStatus(), .init("RMSu", padded("Service", 128) + [UInt8](repeating: 0, count: 12)), recorderStatus()]
         }
         return out + [tally(), .init("InCm", [1, 0, 0, 0])]
     }

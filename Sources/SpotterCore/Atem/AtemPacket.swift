@@ -134,6 +134,8 @@ extension AtemCommand {
         .init("CDsM", [0x1f, UInt8(key), m.enabled ? 1 : 0, 0] + be(m.top) + be(m.bottom) + be(m.left) + be(m.right))
     }
     static func runMacro(_ index: Int) -> AtemCommand { .init("MAct", be(index) + [0, 0]) }
+    static func record(_ on: Bool) -> AtemCommand { .init("RcTM", [on ? 1 : 0, 0, 0, 0]) }
+    static func stream(_ on: Bool) -> AtemCommand { .init("StrR", [on ? 1 : 0, 0, 0, 0]) }
     static func output(_ bus: Int, source: Int) -> AtemCommand { .init("CAuS", [1, UInt8(bus)] + be(source)) }
 
     static func be(_ v: Int) -> [UInt8] { [UInt8(v >> 8 & 0xff), UInt8(v & 0xff)] }
@@ -142,6 +144,7 @@ extension AtemCommand {
 extension Array where Element == UInt8 {
     /// Two bytes, biggest first. Reads 0 past the end, so a short report can't crash anything.
     func u16(_ at: Int) -> Int { at + 1 < count ? Int(self[at]) << 8 | Int(self[at + 1]) : 0 }
+    func u32(_ at: Int) -> Int { u16(at) << 16 | u16(at + 2) }
     func i16(_ at: Int) -> Int { Int(Int16(truncatingIfNeeded: u16(at))) }
     func u8(_ at: Int) -> Int { at < count ? Int(self[at]) : 0 }
     func text(_ at: Int, _ length: Int) -> String {

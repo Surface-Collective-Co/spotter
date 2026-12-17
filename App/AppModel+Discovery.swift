@@ -8,6 +8,7 @@ extension AppModel {
         switch d.kind {
         case .camera: return settings.cameras.contains { $0.host == d.host }
         case .switcher: return settings.switcher.host == d.host && settings.switcher.enabled
+        case .recorder: return settings.recording.hyperDecks.contains { $0.host == d.host }
         }
     }
 
@@ -21,7 +22,7 @@ extension AppModel {
         if a.has("scan_on_start"), let on = a.bool("scan_on_start") { setScanOnLaunch(on) }
         if a.bool("look_again") != false { await findDevices() }
         let list: [[String: Any]] = discoveredDevices.enumerated().map { i, d in
-            ["number": i + 1, "kind": d.kind == .camera ? "camera" : "switcher",
+            ["number": i + 1, "kind": d.kind.rawValue,
              "address": d.host, "detail": d.detail, "already_added": alreadyAdded(d)]
         }
         return .json([

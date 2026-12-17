@@ -87,6 +87,9 @@ public enum CompanionAction: Equatable, Sendable {
     case nudge(camera: UUID, pan: Double, tilt: Double, zoom: Double)
     /// Learn mode's whole-service switch.
     case learn(Bool)
+    case record(Bool, confirmed: Bool)
+    /// Go live, or end the stream.
+    case stream(Bool, confirmed: Bool)
 
     public static func decode(_ data: Data) -> CompanionAction? {
         guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -122,6 +125,10 @@ public enum CompanionAction: Equatable, Sendable {
         case "learn":
             guard let on = obj["on"] as? Bool else { return nil }
             return .learn(on)
+        case "record", "stream":
+            guard let on = obj["on"] as? Bool else { return nil }
+            let confirmed = (obj["confirm"] as? Bool) ?? false
+            return name == "record" ? .record(on, confirmed: confirmed) : .stream(on, confirmed: confirmed)
         case "nudge":
             guard let c = uuid("camera") else { return nil }
             return .nudge(camera: c, pan: speed("pan"), tilt: speed("tilt"), zoom: speed("zoom"))
@@ -205,6 +212,23 @@ public struct CompanionState: Codable, Equatable, Sendable {
         }
     }
     public var learn: Learn?
+    /// Recording and the live stream; nil when neither is set up.
+    public struct Recording: Codable, Equatable, Sendable {
+        /// Some recorder isn't recording yet.
+        public var canRecord: Bool
+        public var recording: Bool
+        public var canStream: Bool
+        public var live: Bool
+        /// How each recorder and the stream are doing, in words.
+        public var lines: [String]
+        public var warnings: [String]
+        public var message: String?
+        public init(canRecord: Bool, recording: Bool, canStream: Bool, live: Bool, lines: [String], warnings: [String], message: String?) {
+            self.canRecord = canRecord; self.recording = recording; self.canStream = canStream; self.live = live
+            self.lines = lines; self.warnings = warnings; self.message = message
+        }
+    }
+    public var recording: Recording?
     /// What the button that repairs the lyrics key says; nil when repairs aren't set up.
     public var fixLyrics: String?
     /// Someone changed the lyrics key while lyrics were up: what to say about it.
@@ -221,6 +245,7 @@ public struct CompanionState: Codable, Equatable, Sendable {
 }
 
 extension CompanionState {
+    public func withRecording(_ r: Recording?) -> CompanionState { var c = self; c.recording = r; return c }
     public func withLearn(_ l: Learn) -> CompanionState { var c = self; c.learn = l; return c }
     public func withFixLyrics(_ title: String?, warning: String? = nil) -> CompanionState {
         var c = self

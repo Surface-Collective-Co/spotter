@@ -1,6 +1,6 @@
 # What Spotter works with
 
-Last updated for version 0.20.0. Each camera has a set of checks, and a box is only ticked once someone has
+Last updated for version 0.21.0. Each camera has a set of checks, and a box is only ticked once someone has
 tried that check on a real camera. Tried one? **[Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**:
 it takes about ten minutes, and one check is still useful.
 
@@ -143,10 +143,44 @@ Please try these with no service running.
 | 13 | Fade to black, and back | The strip on the main window | ⬜ | ⬜ |
 | 14 | Runs a macro, and puts a picture on an output | Setup → Switcher → Other buttons | ⬜ | ⬜ |
 | 15 | Runs a whole service without dropping out | A rehearsal counts too | ⬜ | ⬜ |
+| 16 | **Record** starts the ATEM's own recorder, and **Stop** stops it | Setup → Recording, then the main window | ⬜ | ⬜ |
+| 17 | The time left on the disk is about right, and taking the disk out shows | Compare with the ATEM's own display | ⬜ | ⬜ |
+| 18 | Warns when the recording stops and nobody pressed Stop in Spotter | Stop it on the ATEM while a part of the service is on | ⬜ | ⬜ |
+| 19 | **Go live** starts the stream, and **End stream** ends it | Use a private or unlisted test stream | ⬜ | ⬜ |
+| 20 | Warns when the stream drops | Unplug the internet during a test stream, not the ATEM | ⬜ | ⬜ |
+
+Checks 16 to 20 are only for ATEMs that record or stream by themselves, such as the Mini Pro and Mini Extreme.
+
+## Recorders
+
+| Make | Models | Status | Control | Notes |
+| --- | --- | --- | --- | --- |
+| Blackmagic | HyperDeck Studio, HyperDeck Shuttle, HyperDeck Extreme | Not tested yet | Blackmagic's HyperDeck Ethernet Protocol | Needs its network port connected, and remote control turned on. |
+| Blackmagic | The recorder and live stream inside an ATEM | Not tested yet | The ATEM's own network protocol | ATEM checks 16 to 20 above. |
+
+Spotter's side was built from Blackmagic's published manual and checked against a pretend HyperDeck.
+
+### HyperDeck checks
+
+Please try these with no service running, and nothing on the disks that you need.
+
+| # | Check | How to try it | HyperDeck Studio | Other HyperDecks |
+|---|---|---|:-:|:-:|
+| 1 | **Find devices** finds it | Setup → Cameras → Find devices | ⬜ | ⬜ |
+| 2 | Connects, and shows the right model | Setup → Recording | ⬜ | ⬜ |
+| 3 | **Record** starts it, and **Stop** stops it | The main window | ⬜ | ⬜ |
+| 4 | Shows the truth when someone uses the recorder's own buttons | Press Record and Stop on the HyperDeck | ⬜ | ⬜ |
+| 5 | The time left is about right | Compare with the HyperDeck's own display | ⬜ | ⬜ |
+| 6 | Says so when there's no disk, or no picture coming in | Take the disks out, then unplug the video | ⬜ | ⬜ |
+| 7 | Warns when the recording stops and nobody pressed Stop in Spotter | Stop it on the HyperDeck while a part of the service is on | ⬜ | ⬜ |
+| 8 | Warns when the disks are filling up | Setup → Recording: set the warning above the time that's left | ⬜ | ⬜ |
+| 9 | Carries on recording when Spotter is closed or the network drops, and Spotter finds it again | Close Spotter while it records, then open it | ⬜ | ⬜ |
+| 10 | Records a whole service | A rehearsal counts too | ⬜ | ⬜ |
 
 ## Sending a report
 
-[Fill in a switcher report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml) for a switcher.
+[Fill in a switcher report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml) for a switcher, or
+[a recorder report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml) for a HyperDeck.
 
 [Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)
 (it needs a free GitHub account). Try things with nobody using the camera, because Spotter may start

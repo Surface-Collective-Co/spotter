@@ -35,7 +35,7 @@ body:
     attributes:
       label: Spotter version
       description: In Spotter, Setup → Help.
-      placeholder: for example 0.20.0
+      placeholder: for example 0.21.0
     validations:
       required: true
   - type: checkboxes
@@ -59,6 +59,11 @@ body:
         - label: "13. Fade to black, and back (The strip on the main window)"
         - label: "14. Runs a macro, and puts a picture on an output (Setup → Switcher → Other buttons)"
         - label: "15. Runs a whole service without dropping out (A rehearsal counts too)"
+        - label: "16. Record starts the ATEM's own recorder, and Stop stops it (Setup → Recording, then the main window)"
+        - label: "17. The time left on the disk is about right, and taking the disk out shows (Compare with the ATEM's own display)"
+        - label: "18. Warns when the recording stops and nobody pressed Stop in Spotter (Stop it on the ATEM while a part of the service is on)"
+        - label: "19. Go live starts the stream, and End stream ends it (Use a private or unlisted test stream)"
+        - label: "20. Warns when the stream drops (Unplug the internet during a test stream, not the ATEM)"
   - type: textarea
     id: problems
     attributes:

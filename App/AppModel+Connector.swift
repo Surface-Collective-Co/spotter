@@ -317,6 +317,7 @@ extension AppModel {
             "key_buttons": settings.switcher.extraKeys.map { ["name": $0.name, "key": $0.keyNumber, "on": activeKeys.contains($0.keyNumber)] as [String: Any] },
             "automatic_switching_armed": autoArmed,
             "switcher_settings": switcherSettings(),
+            "recording": recordingInfo(),
             "cue_list": settings.cues.map(cueInfo),
             "next_cue": nextCue?.title ?? NSNull(),
             "cues_follow_propresenter": cueFollowing,
@@ -340,7 +341,7 @@ extension AppModel {
                 "note": lastScanNote ?? "No look around the network yet.",
                 "scans_on_start": settings.discovery.scanOnLaunch,
                 "devices": discoveredDevices.map { d in
-                    ["kind": d.kind == .camera ? "camera" : "switcher", "address": d.host,
+                    ["kind": d.kind.rawValue, "address": d.host,
                      "detail": d.detail, "already_added": alreadyAdded(d)] as [String: Any]
                 },
             ] as [String: Any],

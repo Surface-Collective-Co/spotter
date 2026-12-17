@@ -1,0 +1,67 @@
+name: Recorder report
+description: Tell us how Spotter worked with your Blackmagic HyperDeck, good or bad. About ten minutes.
+title: "Recorder report: "
+labels: ["recorder report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is how other churches learn what works. Even one or two checks help.
+
+        Try things **with no service running**, and with nothing on the disks that you need.
+        For an ATEM's own recorder or stream, use the switcher report instead.
+        This report is **public**, so please leave out passwords, stream keys, network addresses, church names and pictures of people.
+  - type: input
+    id: model
+    attributes:
+      label: Exact model
+      placeholder: for example HyperDeck Studio HD Plus
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Recorder software version, if you can find it
+      description: In HyperDeck Setup.
+      placeholder: for example 8.4
+  - type: input
+    id: spotter
+    attributes:
+      label: Spotter version
+      description: In Spotter, Setup → Help.
+      placeholder: for example 0.21.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      description: Tick what you tried and saw working.
+      options:
+        - label: "1. Find devices finds it (Setup → Cameras → Find devices)"
+        - label: "2. Connects, and shows the right model (Setup → Recording)"
+        - label: "3. Record starts it, and Stop stops it (The main window)"
+        - label: "4. Shows the truth when someone uses the recorder's own buttons (Press Record and Stop on the HyperDeck)"
+        - label: "5. The time left is about right (Compare with the HyperDeck's own display)"
+        - label: "6. Says so when there's no disk, or no picture coming in (Take the disks out, then unplug the video)"
+        - label: "7. Warns when the recording stops and nobody pressed Stop in Spotter (Stop it on the HyperDeck while a part of the service is on)"
+        - label: "8. Warns when the disks are filling up (Setup → Recording: set the warning above the time that's left)"
+        - label: "9. Carries on recording when Spotter is closed or the network drops, and Spotter finds it again (Close Spotter while it records, then open it)"
+        - label: "10. Records a whole service (A rehearsal counts too)"
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt wrong?
+      description: Give the check's number if you can. For example "5, it said 2 hours and the recorder said 4".
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)
+      description: Your video format, the kind of disk, or the words Spotter showed when something failed.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no passwords, stream keys, network addresses, church names or pictures of people in this report.
+          required: true

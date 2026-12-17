@@ -1,0 +1,93 @@
+import SpotterCore
+import SwiftUI
+
+/// Setup → Recording: which recorders the Record button runs, and when to warn.
+struct RecordingSetup: View {
+    @Environment(AppModel.self) private var model
+    @State private var c = RecordingConfig()
+
+    var body: some View {
+        Form {
+            Section {
+                Text("One Record button on the main window starts everything below, and Stop stops it. Spotter never starts or stops a recording by itself, but it warns you if a part of the service is on and nothing is recording, if a recorder stops, or if its disks are filling up.")
+                    .foregroundStyle(Palette.muted)
+            }
+            Section {
+                ForEach(c.hyperDecks) { d in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            TextField("Name", text: field(d.id, \.name))
+                            TextField("Address", text: field(d.id, \.host), prompt: Text("the HyperDeck's IP address"))
+                            Button(role: .destructive) { c.hyperDecks.removeAll { $0.id == d.id } } label: { Image(systemName: "trash") }
+                                .help("Remove it from Spotter. A recording that's going carries on.")
+                        }
+                        status(d)
+                    }
+                }
+                Button("Add a HyperDeck") {
+                    c.hyperDecks.append(HyperDeckConfig(name: c.hyperDecks.isEmpty ? "HyperDeck" : "HyperDeck \(c.hyperDecks.count + 1)", host: ""))
+                }
+            } header: { Text("Blackmagic HyperDeck recorders") } footer: {
+                Text("The address is in HyperDeck Setup, the app from Blackmagic. Find devices (Setup → Cameras) finds them too. Remote control has to be on at the recorder. Nobody has tried this on a real HyperDeck yet. Please try it with no service running, and tell us how it goes on Spotter's GitHub page.")
+            }
+            Section {
+                Toggle("Record on the ATEM too", isOn: $c.atemRecords)
+                Toggle("Show a Go live button for the ATEM's live stream", isOn: $c.atemStreams)
+                atem
+            } header: { Text("The ATEM's own recorder and stream") } footer: {
+                Text("For ATEMs that record to a USB disk or stream by themselves, such as the Mini Pro and Mini Extreme. Set the disk, the streaming service and the stream key on the ATEM, with Blackmagic's own software. Spotter never reads the key. Nobody has tried this on a real ATEM yet.")
+            }
+            Section("Warnings") {
+                Stepper("Warn when less than \(c.lowDiskMinutes) minutes fit on the disks", value: $c.lowDiskMinutes, in: RecordingConfig.lowDiskRange, step: 5)
+            }
+            Section {
+                Button("Save recording settings") { save() }.keyboardShortcut(.defaultAction).disabled(c == model.recording)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { c = model.recording }
+        // Claude or Find devices changed something while this page is open: don't save over it.
+        .onChange(of: model.recording) { old, new in if c == old { c = new } }
+        .onDisappear { save() }
+    }
+
+    private func save() {
+        model.updateRecordingSettings(c)
+    }
+
+    /// By id, never by position: a box that's still being edited when its row goes reads "" instead of crashing.
+    private func field(_ id: UUID, _ key: WritableKeyPath<HyperDeckConfig, String>) -> Binding<String> {
+        Binding(get: { c.hyperDecks.first { $0.id == id }?[keyPath: key] ?? "" },
+                set: { v in if let i = c.hyperDecks.firstIndex(where: { $0.id == id }) { c.hyperDecks[i][keyPath: key] = v } })
+    }
+
+    @ViewBuilder
+    private func status(_ d: HyperDeckConfig) -> some View {
+        if model.recording.hyperDecks.first(where: { $0.id == d.id })?.host != d.host {
+            Text("Save to connect.").font(.callout).foregroundStyle(Palette.muted)
+        } else if let r = model.recorders.first(where: { $0.id == d.id.uuidString })?.report {
+            line(r.connected, ok: "Connected to \(r.model): \(model.describe(r))", waiting: r.problem.map { "\(d.name) \($0)" } ?? "Connecting…", failed: r.problem != nil)
+        }
+    }
+
+    @ViewBuilder
+    private var atem: some View {
+        if model.switcher.make != .atem || !model.switcher.enabled {
+            Text("Choose Blackmagic ATEM in Setup → Switcher first.").foregroundStyle(Palette.muted)
+        } else if let now = model.atemNow {
+            line(now.connected, ok: [now.state.recorder == nil ? "\(now.state.model) can't record by itself" : "Its recorder: \(model.describe(now.recorder))",
+                                     "its stream: \(model.describe(now.stream))"].joined(separator: "; "),
+                 waiting: now.problem ?? "Connecting to the ATEM…", failed: now.problem != nil)
+        }
+    }
+
+    @ViewBuilder
+    private func line(_ connected: Bool, ok: String, waiting: String, failed: Bool) -> some View {
+        if connected {
+            Label(ok, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Palette.preview)
+        } else {
+            Label(waiting, systemImage: failed ? "exclamationmark.triangle.fill" : "circle.dashed").font(.callout)
+                .foregroundStyle(failed ? Palette.onAir : Palette.muted)
+        }
+    }
+}

@@ -40,7 +40,9 @@ checks straight away.
    - **Blackmagic ATEM:** press **Save and connect**. There's nothing to set up on the ATEM, but its network
      port has to be plugged in (USB alone isn't enough). Nobody has tried this on a real ATEM yet, so do it
      with no service running, and [tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml).
-6. Once it's working, [tell us how your camera did](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
+6. **Setup → Recording** (optional): add your HyperDecks, or turn on the ATEM's own recorder and stream. See
+   [Recording and going live](#recording-and-going-live).
+7. Once it's working, [tell us how your camera did](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
    It helps the next church with the same one.
 
 ## During the service
@@ -94,6 +96,26 @@ manual; names differ a little between models, and some panels only record from D
 
 Spotter can't read a Ross key's settings, so if someone changes them while lyrics are already up, press
 **Fix Lyrics**.
+
+### Recording and going live
+Spotter can run Blackmagic HyperDeck recorders, and ATEMs that record or stream by themselves (such as the
+Mini Pro and Mini Extreme). Nobody has tried this on real ones yet, so do it first with no service running.
+
+1. In **Setup → Recording**, press **Add a HyperDeck** and type its address, or use **Find devices**. The
+   HyperDeck needs its network port connected and remote control turned on.
+2. For an ATEM, turn on **Record on the ATEM too**, and **Show a Go live button** if you stream from it. Set the
+   disk, streaming service and stream key on the ATEM with Blackmagic's own software. Spotter never reads the key.
+
+Press **Record** on the main window when you want to start: it starts every recorder. **Stop** and **Go live** ask
+first. Spotter never starts or stops any of them by itself, and closing Spotter leaves them running. It warns you when:
+
+- a part of the service is on and nothing is recording
+- a recorder or the live stream stops, and nobody pressed Stop in Spotter
+- the disks are filling up (you choose how many minutes before), or have a problem
+- it's still recording or live 10 minutes after you press **Hands Off**
+
+It works from a paired phone too. On a Stream Deck use `/record/start`, and `/record/stop`, `/stream/start` and
+`/stream/stop`, which have to be pressed twice within 5 seconds.
 
 **Moves** are slow camera motions (a push in on the pulpit, a pan across the band) that ease in
 and out. Make them under **Setup → Cameras → (a camera) → Moves**: aim the camera with the arrows

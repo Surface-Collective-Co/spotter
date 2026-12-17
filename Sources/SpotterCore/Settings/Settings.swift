@@ -514,6 +514,8 @@ public struct SpotterSettings: Codable, Equatable, Sendable {
     public var learn: LearnConfig = LearnConfig()
     /// Finding cameras and switchers on the network.
     public var discovery: DiscoveryConfig = DiscoveryConfig()
+    /// Recording the service and going live.
+    public var recording: RecordingConfig = RecordingConfig()
     /// Cameras connected with a factory password still in place (Spotter's own note, shown so the
     /// church can change it). Keyed by camera id.
     public var factoryPasswordCameras: Set<String> = []
@@ -711,7 +713,7 @@ extension RemoteControlConfig {
 extension SpotterSettings {
     enum CodingKeys: String, CodingKey {
         case cameras, jobs, switcher, mode, recoveryShots, cues, worshipHoldSeconds, proPresenterAddress, cueSync, remoteControl
-        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras
+        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras, recording
     }
 
     public init(from decoder: Decoder) throws {
@@ -732,6 +734,7 @@ extension SpotterSettings {
         followFraming = (try? c.decodeIfPresent([String: [String: FollowFraming]].self, forKey: .followFraming)) ?? [:]
         learn = (try? c.decodeIfPresent(LearnConfig.self, forKey: .learn)) ?? LearnConfig()
         discovery = (try? c.decodeIfPresent(DiscoveryConfig.self, forKey: .discovery)) ?? DiscoveryConfig()
+        recording = (try? c.decodeIfPresent(RecordingConfig.self, forKey: .recording)) ?? RecordingConfig()
         factoryPasswordCameras = (try? c.decodeIfPresent(Set<String>.self, forKey: .factoryPasswordCameras)) ?? []
     }
 }

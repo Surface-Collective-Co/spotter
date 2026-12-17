@@ -125,6 +125,13 @@ public enum PhonePage {
         <div class="row" style="margin-top:10px"><button id="ftbBtn" class="warn">Fade to black…</button></div>
         <div id="switcherMsg" class="msg hidden"></div>
       </section>
+      <section id="recording" class="hidden">
+        <h2>Recording</h2>
+        <div id="recWarnings"></div>
+        <div id="recLines" class="note"></div>
+        <div class="row" style="margin-top:8px"><button id="recBtn">● Record</button><button id="recStopBtn" class="live">■ Stop…</button><button id="liveBtn"></button></div>
+        <div id="recMsg" class="msg hidden"></div>
+      </section>
       <div id="cameras"></div>
       <section id="learn">
         <h2>Learn mode</h2>
@@ -185,7 +192,7 @@ public enum PhonePage {
           const r = await api("api/action", body);
           const j = await r.json().catch(() => ({}));
           if (j.needsConfirm) {
-            if (await confirmSheet(j.error, "Take anyway")) return act(Object.assign({}, body, { confirm: true }));
+            if (await confirmSheet(j.error, j.okLabel || "Take anyway")) return act(Object.assign({}, body, { confirm: true }));
             return j;
           }
           if (!r.ok || j.ok === false) toast(j.error || "Spotter couldn't do that.");
@@ -276,6 +283,20 @@ public enum PhonePage {
           $("fixBtn").onclick = () => act({ action: "fixLyrics" });
           const warn = $("lyricsMsg"); warn.textContent = s.lyricsWarning || ""; warn.classList.toggle("hidden", !s.lyricsWarning);
           const msg = $("switcherMsg"); msg.textContent = s.switcherMessage || ""; msg.classList.toggle("hidden", !s.switcherMessage);
+        }
+        const rec = s.recording;
+        $("recording").classList.toggle("hidden", !rec);
+        if (rec) {
+          $("recWarnings").replaceChildren(...rec.warnings.map((w) => el("div", "msg", w)));
+          $("recLines").replaceChildren(...rec.lines.map((l) => el("div", "", l)));
+          $("recBtn").classList.toggle("hidden", !rec.canRecord);
+          $("recBtn").onclick = () => act({ action: "record", on: true });
+          $("recStopBtn").classList.toggle("hidden", !rec.recording);
+          $("recStopBtn").onclick = () => act({ action: "record", on: false });
+          const lb = $("liveBtn");
+          lb.textContent = rec.live ? "End stream…" : "Go live…"; lb.className = (rec.live ? "live" : "") + (rec.canStream ? "" : " hidden");
+          lb.onclick = () => act({ action: "stream", on: !rec.live });
+          const m = $("recMsg"); m.textContent = rec.message || ""; m.classList.toggle("hidden", !rec.message);
         }
         renderCameras();
         if (s.learn) {
