@@ -173,7 +173,7 @@ final class CompanionTests: XCTestCase {
     // MARK: Over the network
 
     func testServerAnswersOverLoopback() async throws {
-        let port = UInt16.random(in: 50_100...59_000)
+        let port = UInt16.random(in: 20_000...40_000)
         let server = HTTPServer(port: port, label: "test")
         server.handler = { r in .json(200, ["path": r.path, "body": String(decoding: r.body, as: UTF8.self)]) }
         server.start()

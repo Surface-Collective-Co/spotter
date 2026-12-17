@@ -27,8 +27,8 @@ one-tap control of the switcher.
   with one button to fix it. Checked on public portraits of people from light to deep skin.
 - **Easy switcher:** big picture buttons for a Ross Carbonite or Blackmagic ATEM (smooth mix or cut), and lyrics
   that get put right if someone changes their key by accident.
-- **Recording:** one Record button for your HyperDecks and the ATEM's own recorder, a Go live button for the ATEM's
-  stream, and a warning if nothing is recording, the stream drops or a disk is filling up.
+- **Recording:** one Record button for your HyperDecks and the ATEM's own recorder, a Go live button for a
+  Web Presenter, Streaming Encoder or ATEM, and a warning if nothing is recording, the stream drops or a disk is filling up.
 - **No-sound warning:** tells you when the sound coming out of the ATEM goes silent, which nobody in the room notices.
 - **Shots and moves:** saved framings, and slow pushes and pans that ease in and out.
 - **Learn mode:** watch how your volunteers run the cameras, get a report, and learn the good parts.
@@ -47,12 +47,14 @@ one-tap control of the switcher.
 | Ross Carbonite switchers | One check confirmed, the rest still open |
 | Blackmagic ATEM switchers, with their own recorder and stream | Not yet |
 | Blackmagic HyperDeck recorders | Not yet |
+| Blackmagic Web Presenter and Streaming Encoder | Not yet |
 
 Every model, with the checks for each: [docs/compatibility.md](docs/compatibility.md).
 
 **Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**
 (or [tell us about your switcher](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml)
-or [recorder](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml)).
+or [recorder](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml)
+or [Web Presenter](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml)).
 It takes about five minutes, and it's how the other boxes get ticked.
 
 ## Get it
@@ -76,8 +78,8 @@ node --test relay/relay.test.mjs   # relay tests
 scripts/e2e.sh clip.mp4     # full loop against the pretend camera (needs ffmpeg + mediamtx)
 ```
 
-`swift run spotter-sim camera`, `swift run spotter-sim switcher` (a Ross), `swift run spotter-sim atem` and
-`swift run spotter-sim hyperdeck` give you a pretend camera, switchers and recorder to develop against without any gear.
+`swift run spotter-sim camera`, `swift run spotter-sim switcher` (a Ross), `swift run spotter-sim atem`,
+`swift run spotter-sim hyperdeck` and `swift run spotter-sim encoder` (a Web Presenter) give you pretend gear to develop against.
 Technical notes are in [docs/how-it-works.md](docs/how-it-works.md); plans in [ROADMAP.md](ROADMAP.md).
 
 ### Reaching Spotter from anywhere (optional)

@@ -119,7 +119,7 @@ final class NetworkTests: XCTestCase {
     }
 
     func testRemoteStatusWaitsForCompleteHTTPHeaders() async throws {
-        let port = UInt16.random(in: 40000...50000)
+        let port = UInt16.random(in: 20_000...40_000)
         let server = RemoteControlServer(port: port)
         server.onCommand = { command in (command == .status, "{\"ok\":true}") }
         server.start()
@@ -148,7 +148,7 @@ final class NetworkTests: XCTestCase {
 
     func testTallyArrivesOverUDP() async throws {
         let board = TallyBoard()
-        let port = UInt16.random(in: 40000...50000)
+        let port = UInt16.random(in: 20_000...40_000)
         let listener = TSLListener(port: port, board: board)
         listener.start()
         defer { listener.stop() }
@@ -166,20 +166,24 @@ final class NetworkTests: XCTestCase {
 
     func testTallyArrivesOverTCP() async throws {
         let board = TallyBoard()
-        let port = UInt16.random(in: 50001...60000)
+        let port = UInt16.random(in: 20_000...40_000)  // macOS hands out the ones from 49152 itself
         let listener = TSLListener(port: port, board: board)
         listener.start()
         defer { listener.stop() }
         try await Task.sleep(nanoseconds: 200_000_000)
-        let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
-        c.start(queue: .global())
+        XCTAssertNil(listener.problem)
         let msgs = TSL31.encode(TallyEntry(address: 1, program: false, preview: true, label: "CAM 1"))
             + TSL31.encode(TallyEntry(address: 3, program: true, preview: false, label: "CAM 3"))
-        c.send(content: Data(msgs), completion: .contentProcessed { _ in })
-        for _ in 0..<40 where !board.isOnProgram(input: 3) { try await Task.sleep(nanoseconds: 50_000_000) }
+        // One refused because nothing listened yet doesn't try again by itself, so call again like a switcher does.
+        for _ in 0..<5 where !board.isOnProgram(input: 3) {
+            let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+            c.start(queue: .global())
+            c.send(content: Data(msgs), completion: .contentProcessed { _ in })
+            for _ in 0..<20 where !board.isOnProgram(input: 3) { try await Task.sleep(nanoseconds: 50_000_000) }
+            c.cancel()
+        }
         XCTAssertTrue(board.isOnProgram(input: 3))
         XCTAssertTrue(board.isOnPreview(input: 1))
-        c.cancel()
     }
 }
 

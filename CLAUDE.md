@@ -8,9 +8,9 @@ for church volunteers.
 ## Layout
 - `Sources/SpotterCore`: everything testable. VISCA over IP (`Visca/`), camera makes
   and the Canon driver (`Cameras/`), what any switcher can be asked (`Switcher/`), RossTalk + TSL tally
-  (`Ross/`), ATEM protocol, state and connection (`Atem/`), HyperDecks and recording warnings (`Recording/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
+  (`Ross/`), ATEM protocol, state and connection (`Atem/`), HyperDecks, Web Presenter and recording warnings (`Recording/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
-  (`Director/`), settings (`Settings/`), practice camera + pretend cameras, ATEM and HyperDeck (`Practice/`),
+  (`Director/`), settings (`Settings/`), practice camera + pretend cameras, ATEM, HyperDeck and Web Presenter (`Practice/`),
   color, brightness, focus, saved looks and matching cameras (`Picture/`),
   phone companion web server, page, pairing and relay tunnel (`Companion/`), learn mode: recording, shot
   reading, judging operators' choices, shot styles, reports, adopting and undoing (`Learn/`), Claude connector:
@@ -35,11 +35,12 @@ for church volunteers.
 - The app never builds switcher commands itself: add a `SwitcherAction`, and teach both `RossTalk.lines(for:me:)` and
   `AtemClient`. `AtemTests.testRossLinesAreTheSameAsEver` pins what a Ross is sent. Nobody has tried an ATEM for real yet.
 - Recording and streaming: only a person starts or stops them, never Spotter itself; stopping and going live ask first. Never read,
-  show or commit an ATEM's stream key (`SRSU` after byte 64). Nobody has tried a HyperDeck for real yet.
+  show or commit an ATEM's stream key (`SRSU` after byte 64) or a Web Presenter's
+  (`EncoderReader.kept` lists the only values kept). Nobody has tried a HyperDeck or Web Presenter for real yet.
 - `docs/compatibility.md` lists every model and whether it's been tested on a real one (README has the short
   version). Update both when support is added or someone reports back; never tick a check without a report or a record of it on real gear.
-  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, `switcher-report.yml` the ATEM ones and `recorder-report.yml` the HyperDeck ones: change them together. A new
-  camera feature gets a new check. Reports arrive as issues labelled `camera report`, `switcher report` or `recorder report`; close them once the table is updated.
+  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, `switcher-report.yml` the ATEM ones `recorder-report.yml` the HyperDeck ones and `streaming-report.yml` the Web Presenter ones: change them together. A new
+  camera feature gets a new check. Reports arrive as issues labelled `camera report`, `switcher report`, `recorder report` or `streaming report`; close them once the table is updated.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

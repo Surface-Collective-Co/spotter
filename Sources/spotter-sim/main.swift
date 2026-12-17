@@ -24,6 +24,9 @@ import SpotterCore
 //       A pretend Blackmagic HyperDeck with room for that many minutes on each disk, filling up that many
 //       times faster than real. What can go wrong: --no-disk, --remote-off, --full, --ignores-record, and
 //       after so many seconds --panel-stops, --no-picture, --disk-out or --unplug.
+//   spotter-sim encoder --port 9977
+//       A pretend Blackmagic Web Presenter that streams nowhere. --ignores-start, and after so many seconds
+//       --panel-ends, --stream-drops, --stream-back or --slow-internet.
 //   spotter-sim watch    --rtsp URL --visca-port N [--seconds 20]
 //       Runs Spotter's own follow logic headless against a camera and prints how well it framed.
 //   spotter-sim detect   image.jpg
@@ -53,6 +56,7 @@ case "camera": runCamera()
 case "switcher": runSwitcher()
 case "atem": runAtem()
 case "hyperdeck": runHyperDeck()
+case "encoder": runEncoder()
 case "watch": runWatch()
 case "detect": runDetect()
 case "play-move": runPlayMove()
@@ -62,7 +66,7 @@ case "survey-find": await runSurveyFind()
 case "feed-check": runFeedCheck()
 case "feed-input": runFeedInput()
 default:
-    print("usage: spotter-sim camera|switcher|atem|hyperdeck|watch|detect … (see the top of main.swift)")
+    print("usage: spotter-sim camera|switcher|atem|hyperdeck|encoder|watch|detect … (see the top of main.swift)")
     exit(2)
 }
 

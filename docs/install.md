@@ -40,7 +40,8 @@ checks straight away.
    - **Blackmagic ATEM:** press **Save and connect**. There's nothing to set up on the ATEM, but its network
      port has to be plugged in (USB alone isn't enough). Nobody has tried this on a real ATEM yet, so do it
      with no service running, and [tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml).
-6. **Setup → Recording** (optional): add your HyperDecks, or turn on the ATEM's own recorder and stream. See
+6. **Setup → Recording** (optional): add your HyperDecks and your Web Presenter or Streaming Encoder, or turn on the
+   ATEM's own recorder and stream. See
    [Recording and going live](#recording-and-going-live).
 7. Once it's working, [tell us how your camera did](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml).
    It helps the next church with the same one.
@@ -98,13 +99,16 @@ Spotter can't read a Ross key's settings, so if someone changes them while lyric
 **Fix Lyrics**.
 
 ### Recording and going live
-Spotter can run Blackmagic HyperDeck recorders, and ATEMs that record or stream by themselves (such as the
-Mini Pro and Mini Extreme). Nobody has tried this on real ones yet, so do it first with no service running.
+Spotter can run Blackmagic HyperDeck recorders, a Web Presenter or Streaming Encoder, and ATEMs that record or
+stream by themselves (such as the Mini Pro and Mini Extreme). Nobody has tried this on real ones yet, so do it first with no service running.
 
 1. In **Setup → Recording**, press **Add a HyperDeck** and type its address, or use **Find devices**. The
    HyperDeck needs its network port connected and remote control turned on.
 2. For an ATEM, turn on **Record on the ATEM too**, and **Show a Go live button** if you stream from it. Set the
    disk, streaming service and stream key on the ATEM with Blackmagic's own software. Spotter never reads the key.
+3. For a Web Presenter or Streaming Encoder, type its address, or use **Find devices**. It works with any switcher.
+   Set the streaming service and stream key with Blackmagic Streaming Setup. Spotter never keeps the key. If you have
+   this and a streaming ATEM, **Go live** starts this one.
 
 Press **Record** on the main window when you want to start: it starts every recorder. **Stop** and **Go live** ask
 first. Spotter never starts or stops any of them by itself, and closing Spotter leaves them running. It warns you when:
@@ -112,6 +116,7 @@ first. Spotter never starts or stops any of them by itself, and closing Spotter 
 - a part of the service is on and nothing is recording
 - a recorder or the live stream stops, and nobody pressed Stop in Spotter
 - the disks are filling up (you choose how many minutes before), or have a problem
+- the internet is too slow for the live stream (Web Presenter and Streaming Encoder only)
 - no sound has come out of the ATEM for 30 seconds (you choose how long, or turn it off if your stream gets its
   sound some other way)
 - it's still recording or live 10 minutes after you press **Hands Off**

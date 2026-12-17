@@ -9,6 +9,7 @@ extension AppModel {
         case .camera: return settings.cameras.contains { $0.host == d.host }
         case .switcher: return settings.switcher.host == d.host && settings.switcher.enabled
         case .recorder: return settings.recording.hyperDecks.contains { $0.host == d.host }
+        case .encoder: return settings.recording.encoderHost == d.host
         }
     }
 
