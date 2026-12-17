@@ -48,6 +48,8 @@ public actor HyperDeckClient {
     private var runner: Task<Void, Never>?
     private var closed = false
     private var greeted = false
+    /// Goes on to the next disk when one is full. Older ones don't say, and do.
+    private var carriesOn = true
     private var slotCount = 2
     private var status = ""
     private var lastProblem = RecorderError.unreachable
@@ -137,6 +139,7 @@ public actor HyperDeckClient {
             let info = try await ask("device info")
             slotCount = max(1, min(8, info.values["slot count"].flatMap { Int($0) } ?? 2))
             if let model = info.values["model"], !model.isEmpty { live.update { $0.model = model } }
+            carriesOn = try await ask("configuration").values["usb spill"]?.lowercased() != "false"
             try await look(atDisks: true)
             live.update { $0.connected = true; $0.problem = nil }
             answered = true
@@ -190,9 +193,8 @@ public actor HyperDeckClient {
         if atDisks || changed {
             var slots: [HyperDeckSlot] = []
             for n in 1...slotCount { if let s = HyperDeckSlot(try await ask("slot info: slot id: \(n)")) { slots.append(s) } }
-            // A network or USB disk may not have a number of its own.
-            if !slots.contains(where: \.canBeUsed), let s = HyperDeckSlot(try await ask("slot info")) { slots.append(s) }
-            report.set(slots)
+            // The disk in use. A network or USB disk may not have a number of its own.
+            report.set(slots, active: HyperDeckSlot(try await ask("slot info")), carriesOn: carriesOn)
         }
         // Older ones don't say whether a picture is coming in, and one that's showing clips isn't looking.
         let noPicture = ["record", "preview"].contains(now) && t.values["input video format"]?.lowercased() == "none"

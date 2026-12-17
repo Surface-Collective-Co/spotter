@@ -16,19 +16,18 @@ struct RecordingBar: View {
         if !model.recorders.isEmpty || model.stream != nil {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    if !model.recorders.isEmpty { recording }
+                    if !model.recorders.isEmpty { recording.disabled(model.recordingBusy) }
                     if let s = model.stream {
                         if !model.recorders.isEmpty { Divider().frame(height: 18) }
-                        streaming(s)
+                        streaming(s).disabled(model.streamBusy)
                     }
                 }
-                .disabled(model.recordingBusy)
                 ForEach(model.recordingWarnings) { w in
                     HStack(spacing: 8) {
                         Label(w.text, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(w.level == .serious ? Palette.onAir : Palette.accent)
                             .fixedSize(horizontal: false, vertical: true)
-                        if w.canDismiss { Button("OK") { model.dismissRecordingWarning() }.controlSize(.small) }
+                        if w.canDismiss { Button("OK") { model.dismiss(w) }.controlSize(.small) }
                     }
                 }
                 if let message = model.recordingMessage {

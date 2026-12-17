@@ -10,6 +10,8 @@ public final class FakeHyperDeck: @unchecked Sendable {
         public var disks: [Int?] = [7200, 3600]
         /// How much faster than real time the disks fill up.
         public var speed = 1.0
+        /// Goes on to the next disk when one is full.
+        public var carriesOn = true
         /// Turns everyone away, as a recorder with too many connections does.
         public var isFull = false
         /// The REM button is off: it answers questions but takes no orders.
@@ -99,7 +101,7 @@ public final class FakeHyperDeck: @unchecked Sendable {
         disks[slot - 1] = disks[slot - 1] == nil ? nil : max(0, left)
         if left <= 0 {
             // Carries on to the next disk with room, or stops.
-            if let next = disks.firstIndex(where: { ($0 ?? 0) > 0 }) { slot = next + 1 } else { status = "stopped" }
+            if setup.carriesOn, let next = disks.firstIndex(where: { ($0 ?? 0) > 0 }) { slot = next + 1 } else { status = "stopped" }
         }
     }
 
@@ -161,6 +163,8 @@ public final class FakeHyperDeck: @unchecked Sendable {
             ]).lines(["status", "speed", "slot id", "timecode", "input video format"])
         case "slot info": return slotInfo(slot)
         case let l where l.hasPrefix("slot info: slot id: "): return slotInfo(Int(l.dropFirst(20)) ?? 0)
+        case "configuration":
+            return HyperDeckReply(code: 211, text: "configuration", values: ["video input": "SDI", "usb spill": "\(setup.carriesOn)"]).lines(["video input", "usb spill"])
         default: break
         }
         log.append(line)

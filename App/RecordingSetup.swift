@@ -33,7 +33,8 @@ struct RecordingSetup: View {
             Section {
                 Toggle("Record on the ATEM too", isOn: $c.atemRecords)
                 Toggle("Show a Go live button for the ATEM's live stream", isOn: $c.atemStreams)
-                atem
+                // The ATEM's state isn't watched by the screen, so look again every second.
+                TimelineView(.periodic(from: .now, by: 1)) { _ in atem }
             } header: { Text("The ATEM's own recorder and stream") } footer: {
                 Text("For ATEMs that record to a USB disk or stream by themselves, such as the Mini Pro and Mini Extreme. Set the disk, the streaming service and the stream key on the ATEM, with Blackmagic's own software. Spotter never reads the key. Nobody has tried this on a real ATEM yet.")
             }
@@ -66,7 +67,7 @@ struct RecordingSetup: View {
         if model.recording.hyperDecks.first(where: { $0.id == d.id })?.host != d.host {
             Text("Save to connect.").font(.callout).foregroundStyle(Palette.muted)
         } else if let r = model.recorders.first(where: { $0.id == d.id.uuidString })?.report {
-            line(r.connected, ok: "Connected to \(r.model): \(model.describe(r))", waiting: r.problem.map { "\(d.name) \($0)" } ?? "Connecting…", failed: r.problem != nil)
+            line(r.connected, ok: "Connected to \(r.model): \(model.describe(r))", waiting: r.problem.map { "\(d.name) \($0)" } ?? "Connecting…", failed: r.problem != nil, fault: r.fault != nil)
         }
     }
 
@@ -77,14 +78,16 @@ struct RecordingSetup: View {
         } else if let now = model.atemNow {
             line(now.connected, ok: [now.state.recorder == nil ? "\(now.state.model) can't record by itself" : "Its recorder: \(model.describe(now.recorder))",
                                      "its stream: \(model.describe(now.stream))"].joined(separator: "; "),
-                 waiting: now.problem ?? "Connecting to the ATEM…", failed: now.problem != nil)
+                 waiting: now.problem ?? "Connecting to the ATEM…", failed: now.problem != nil,
+                 fault: now.state.recorder?.fault != nil && c.atemRecords)
         }
     }
 
     @ViewBuilder
-    private func line(_ connected: Bool, ok: String, waiting: String, failed: Bool) -> some View {
+    private func line(_ connected: Bool, ok: String, waiting: String, failed: Bool, fault: Bool) -> some View {
         if connected {
-            Label(ok, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Palette.preview)
+            Label(ok, systemImage: fault ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").font(.callout)
+                .foregroundStyle(fault ? Palette.accent : Palette.preview)
         } else {
             Label(waiting, systemImage: failed ? "exclamationmark.triangle.fill" : "circle.dashed").font(.callout)
                 .foregroundStyle(failed ? Palette.onAir : Palette.muted)

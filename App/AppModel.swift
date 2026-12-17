@@ -136,6 +136,7 @@ final class AppModel {
     /// What the last press couldn't do.
     var recordingMessage: String?
     var recordingBusy = false
+    var streamBusy = false
     /// How long it's been going, if Spotter saw it start.
     var recordingSeconds: Int?
     var streamSeconds: Int?
@@ -1249,11 +1250,13 @@ final class AppModel {
         case .record(let on):
             guard !recorders.isEmpty else { return (false, "{\"ok\":false,\"error\":\"no recorder is set up (Setup > Recording)\"}") }
             guard on || pressedTwice("record") else { return (false, "{\"ok\":false,\"error\":\"press again within 5 seconds to stop recording\"}") }
+            guard !recordingBusy else { return (false, "{\"ok\":false,\"error\":\"still busy with the last press\"}") }
             if on { startRecording() } else { stopRecording() }
             return (true, "{\"ok\":true}")
         case .stream(let on):
             guard stream != nil else { return (false, "{\"ok\":false,\"error\":\"going live is not set up (Setup > Recording)\"}") }
             guard pressedTwice("stream \(on)") else { return (false, "{\"ok\":false,\"error\":\"press again within 5 seconds to \(on ? "go live" : "end the stream")\"}") }
+            guard !streamBusy else { return (false, "{\"ok\":false,\"error\":\"still busy with the last press\"}") }
             if on { goLive() } else { endStream() }
             return (true, "{\"ok\":true}")
         case .key(let k, let on):

@@ -60,7 +60,7 @@ final class RecordingWatchTests: XCTestCase {
         XCTAssertTrue(w.warnings[0].canDismiss)
         _ = w.update(facts([report()]), now: 4000)
         XCTAssertEqual(w.warnings.count, 1, "it stays up as long as the service goes on")
-        w.dismiss()
+        w.dismiss("0")
         _ = w.update(facts([report()]), now: 4001)
         XCTAssertEqual(w.warnings, [])
         _ = w.update(facts([report()], .prayer), now: 4002)
@@ -74,18 +74,79 @@ final class RecordingWatchTests: XCTestCase {
         XCTAssertEqual(w.warnings.count, 1, "Hands Off can be in the middle of a service")
         _ = w.update(facts([report()], .manual), now: 400)
         XCTAssertEqual(w.warnings, [])
+        _ = w.update(facts([report()]), now: 8000)
+        _ = w.update(facts([report()]), now: 8020)
+        XCTAssertEqual(w.warnings.map(\.text), ["Nothing is recording. Press Record."], "the next service starts afresh")
+    }
+
+    func testStopWithAnotherRecorderSwitchedOff() {
+        var w = RecordingWatch()
+        for t in [0.0, 20] { _ = w.update(facts([report(true), report(connected: false)]), now: t) }
+        w.expectStop()
+        w.stopFailed("1")
+        _ = w.update(facts([report(), report(connected: false)]), now: 21)
+        XCTAssertEqual(w.warnings.map(\.text), ["Can't reach Deck 2, so Spotter can't tell whether it's recording."])
+    }
+
+    func testPuttingOneWarningAwayLeavesTheRest() {
+        var w = RecordingWatch()
+        _ = w.update(facts([report(true), report(true)], stream: stream(.live)), now: 0)
+        _ = w.update(facts([report(), report()], stream: stream(.off)), now: 20)
+        XCTAssertEqual(w.warnings.count, 3)
+        w.dismiss("0")
+        _ = w.update(facts([report(), report()], stream: stream(.off)), now: 21)
+        XCTAssertEqual(w.warnings.compactMap(\.about), ["1", RecordingWatch.streamID])
+        // Putting the stream's away says nothing about a recording that's missing.
+        var n = RecordingWatch()
+        _ = n.update(facts([report()], stream: stream(.live)), now: 0)
+        _ = n.update(facts([report()], stream: stream(.off)), now: 20)
+        n.dismiss(RecordingWatch.streamID)
+        n.dismiss("0")
+        _ = n.update(facts([report()], stream: stream(.off)), now: 21)
+        XCTAssertEqual(n.warnings.map(\.text), ["Nothing is recording. Press Record."])
+    }
+
+    func testRecordThatFailedIsMissedAgain() {
+        var w = RecordingWatch()
+        _ = w.update(facts([report(true)]), now: 0)
+        w.expectStop()
+        _ = w.update(facts([report()]), now: 20)
+        XCTAssertEqual(w.warnings, [])
+        w.expectStart()
+        _ = w.update(facts([report(fault: .noDisk)]), now: 21)
+        XCTAssertEqual(w.warnings.map(\.text), ["Nothing is recording. Deck 1 has no disk."])
+    }
+
+    func testANewAddressIsANewRecorder() {
+        var w = RecordingWatch()
+        _ = w.update(facts([report(true)], .manual), now: 0)
+        w.forget("0")
+        XCTAssertEqual(w.update(facts([report()], .manual), now: 1), [])
+        XCTAssertEqual(w.warnings, [])
+    }
+
+    func testGivingUpOnGoingLive() {
+        var w = RecordingWatch()
+        _ = w.update(facts([], stream: stream(.off)), now: 0)
+        _ = w.update(facts([], stream: stream(.connecting)), now: 1)
+        XCTAssertEqual(w.update(facts([], stream: stream(.off)), now: 5), ["The ATEM stopped trying to go live"])
+        XCTAssertTrue(w.warnings.first?.text.contains("not live") == true)
+        _ = w.update(facts([], stream: stream(.connecting)), now: 6)
+        w.expectStreamEnd()
+        XCTAssertEqual(w.update(facts([], stream: stream(.off)), now: 7), [])
+        XCTAssertEqual(w.warnings, [])
     }
 
     func testPressingStopIsNotAProblem() {
         var w = RecordingWatch()
         _ = w.update(facts([report(true)]), now: 0)
-        w.expectStop("0")
+        w.expectStop()
         XCTAssertEqual(w.update(facts([report()]), now: 1), ["Deck 1 stopped recording"])
         _ = w.update(facts([report()]), now: 100)
         XCTAssertEqual(w.warnings, [])
         // A stop that failed leaves the watch on.
         _ = w.update(facts([report(true)]), now: 101)
-        w.expectStop("0")
+        w.expectStop()
         w.stopFailed("0")
         _ = w.update(facts([report(true)]), now: 102)
         _ = w.update(facts([report()]), now: 103)
@@ -196,6 +257,16 @@ final class HyperDeckTests: XCTestCase {
         r.set([slot("mounted", "0")])
         XCTAssertEqual(r.fault, .diskFull)
         XCTAssertNil(HyperDeckSlot(HyperDeckReply(code: 102, text: "invalid value")))
+        func numbered(_ n: Int, _ seconds: Int) -> HyperDeckSlot {
+            HyperDeckSlot(HyperDeckReply(code: 202, text: "slot info", values: ["slot id": "\(n)", "status": "mounted", "recording time": "\(seconds)"]))!
+        }
+        let two = [numbered(1, 100), numbered(2, 50)]
+        r.set(two, active: two[0])
+        XCTAssertEqual(r.secondsLeft, 150)
+        r.set(two, active: two[0], carriesOn: false)
+        XCTAssertEqual(r.secondsLeft, 100, "it won't go on to the second")
+        r.set(two, active: slot("mounted", "20"))
+        XCTAssertEqual(r.secondsLeft, 20, "recording to a disk with no number")
     }
 
     // MARK: Against the pretend one

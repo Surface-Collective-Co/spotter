@@ -5,6 +5,7 @@ import SpotterCore
 /// anything by itself. It watches, and says when something isn't right (`RecordingWatch`).
 extension AppModel {
     static let atemRecorderID = "atem"
+    static let stillBusy = "Spotter is still busy with the last press. Try again in a moment."
 
     var recording: RecordingConfig { settings.recording }
 
@@ -29,6 +30,7 @@ extension AppModel {
         let wanted = settings.recording.hyperDecks.filter { !$0.host.isEmpty }
         for (id, deck) in decks where !wanted.contains(where: { $0.id == id && $0.host == deck.host && UInt16(clamping: $0.port) == deck.port }) {
             decks[id] = nil
+            recordingWatch.forget(id.uuidString)
             Task { await deck.close() }
         }
         for d in wanted where decks[d.id] == nil {
@@ -44,8 +46,10 @@ extension AppModel {
         var out = settings.recording.hyperDecks.compactMap { d in
             decks[d.id].map { RecordingWatch.Recorder(id: d.id.uuidString, name: d.name.isEmpty ? "HyperDeck" : d.name, report: $0.live.now) }
         }
-        if settings.recording.atemRecords, let now = atemNow {
-            out.append(.init(id: Self.atemRecorderID, name: "ATEM", report: now.recorder))
+        if settings.recording.atemRecords {
+            var report = atemNow?.recorder ?? RecorderReport()
+            if atemNow == nil { report.problem = "isn't the switcher Spotter runs (Setup → Switcher)." }
+            out.append(.init(id: Self.atemRecorderID, name: "ATEM", report: report))
         }
         return out
     }
@@ -53,7 +57,7 @@ extension AppModel {
     /// Runs four times a second.
     func updateRecording() {
         let list = recorderList()
-        let s = settings.recording.atemStreams ? atemNow?.stream : nil
+        let s = settings.recording.atemStreams ? atemNow?.stream ?? StreamReport() : nil
         let now = ProcessInfo.processInfo.systemUptime
         let events = recordingWatch.update(.init(recorders: list, stream: s, mode: mode, rehearsal: rehearsal,
                                                  lowDiskSeconds: settings.recording.lowDiskMinutes * 60), now: now)
@@ -68,8 +72,9 @@ extension AppModel {
         if liveFor != streamSeconds { streamSeconds = liveFor }
     }
 
-    func dismissRecordingWarning() {
-        recordingWatch.dismiss()
+    func dismiss(_ warning: RecordingWarning) {
+        guard let about = warning.about else { return }
+        recordingWatch.dismiss(about)
         updateRecording()
     }
 
@@ -103,7 +108,7 @@ extension AppModel {
 
     /// Starts every recorder, or stops them all. What went wrong, in words, or nil.
     func setRecording(_ on: Bool) async -> String? {
-        guard !recordingBusy else { return "Spotter is still busy with the last press." }
+        guard !recordingBusy else { return fail(Self.stillBusy) }
         recordingMessage = nil
         // Asked afresh: the list on the screen can be a moment old.
         let all = recorderList()
@@ -112,12 +117,13 @@ extension AppModel {
             record("Rehearsal: Record pressed")
             return fail("Rehearsal is on, so nothing was started.")
         }
+        if on { recordingWatch.expectStart() }
         let these = all.filter { !$0.report.connected || $0.report.isRecording != on }
         guard !these.isEmpty else { return nil }
         recordingBusy = true
         defer { recordingBusy = false }
         record(on ? "Record pressed" : "Stop pressed")
-        if !on { these.forEach { recordingWatch.expectStop($0.id) } }
+        if !on { recordingWatch.expectStop() }
         let clients: [(id: String, name: String, run: @Sendable () async throws -> Void)] = these.compactMap { r in
             if r.id == Self.atemRecorderID { return recordingAtem.map { a in (r.id, r.name, { try await a.record(on) }) } }
             return UUID(uuidString: r.id).flatMap { decks[$0] }.map { d in (r.id, r.name, { try await d.record(on) }) }
@@ -139,15 +145,15 @@ extension AppModel {
 
     /// Goes live from the ATEM, or ends the stream. What went wrong, in words, or nil.
     func setStreaming(_ on: Bool) async -> String? {
-        guard !recordingBusy else { return "Spotter is still busy with the last press." }
+        guard !streamBusy else { return fail(Self.stillBusy) }
         recordingMessage = nil
         guard settings.recording.atemStreams, let atem = recordingAtem else { return fail("Going live isn't set up yet (Setup → Recording).") }
         if on, rehearsal {
             record("Rehearsal: Go live pressed")
             return fail("Rehearsal is on, so nothing went live.")
         }
-        recordingBusy = true
-        defer { recordingBusy = false }
+        streamBusy = true
+        defer { streamBusy = false }
         record(on ? "Go live pressed" : "End stream pressed")
         if !on { recordingWatch.expectStreamEnd() }
         do {
@@ -205,8 +211,10 @@ extension AppModel {
         case "go_live": what = (true, true)
         case "end_stream": what = (true, false)
         case "dismiss_warning":
-            dismissRecordingWarning()
-            return .text("The warning is put away.")
+            let old = recordingWarnings.filter(\.canDismiss)
+            guard !old.isEmpty else { throw EditProblem("There's no warning to put away. The others go away once what they say is put right.") }
+            old.forEach { dismiss($0) }
+            return .text("Put away: " + old.map(\.text).joined(separator: " "))
         default: throw EditProblem("action must be start_recording, stop_recording, go_live, end_stream or dismiss_warning.")
         }
         if let ask = recordingQuestion(stream: what.stream, on: what.on), a.bool("confirmed") != true {

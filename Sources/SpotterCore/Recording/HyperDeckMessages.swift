@@ -53,12 +53,14 @@ public struct HyperDeckReader: Sendable {
 
 /// What one answer about a slot says.
 struct HyperDeckSlot: Equatable, Sendable {
+    var number: String?
     var status: String
     var secondsLeft: Int?
     var blocked: Bool
 
     init?(_ r: HyperDeckReply) {
         guard r.code == 202, let status = r.values["status"] else { return nil }
+        number = r.values["slot id"]
         self.status = status.lowercased()
         secondsLeft = r.values["recording time"].flatMap { Int($0) }
         blocked = r.values["blocked"]?.lowercased() == "true"
@@ -68,8 +70,11 @@ struct HyperDeckSlot: Equatable, Sendable {
 }
 
 extension RecorderReport {
-    /// Fills in the disks. A HyperDeck carries on to its next disk when one is full, so they add up.
-    mutating func set(_ slots: [HyperDeckSlot]) {
+    /// Fills in the disks. A HyperDeck carries on to its next disk when one is full, so they add up,
+    /// unless that's turned off or it records to a disk outside its numbered slots.
+    mutating func set(_ numbered: [HyperDeckSlot], active: HyperDeckSlot? = nil, carriesOn: Bool = true) {
+        var slots = numbered
+        if let active, active.canBeUsed, !carriesOn || !numbered.contains(where: { $0.number == active.number && $0.canBeUsed }) { slots = [active] }
         let usable = slots.filter(\.canBeUsed)
         let times = usable.compactMap(\.secondsLeft)
         secondsLeft = !usable.isEmpty && times.count == usable.count ? times.reduce(0, +) : nil

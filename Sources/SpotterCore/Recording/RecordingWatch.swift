@@ -5,8 +5,9 @@ public struct RecordingWarning: Equatable, Sendable, Identifiable {
     public enum Level: String, Sendable { case notice, serious }
     public var level: Level
     public var text: String
-    /// It's about something that already happened, so a person can put it away.
-    public var canDismiss = false
+    /// The recorder (or stream) that stopped. It already happened, so a person can put it away.
+    public var about: String?
+    public var canDismiss: Bool { about != nil }
     public var id: String { text }
 }
 
@@ -46,7 +47,10 @@ public struct RecordingWatch: Sendable {
         var recording = false
         var since: Double?
         var stopExpected = false
+        /// Nobody asked for this stop, and nobody has put it away yet.
         var stoppedAt: Double?
+        /// Someone stopped it, or has seen that it stopped, so it isn't missed until the next part of the service.
+        var quiet = false
         var lostAt: Double?
         var wasLow = false
     }
@@ -54,12 +58,12 @@ public struct RecordingWatch: Sendable {
     private var mode: ServiceMode?
     private var modeSince = 0.0
     private var serviceSince = 0.0
-    /// Someone pressed Stop, so "nothing is recording" is what they want until the next part of the service.
-    private var stoppedOnPurpose = false
 
     private var wasLive = false
     private var streamEndExpected = false
     private var streamStoppedAt: Double?
+    private var streamGaveUp = false
+    static let streamID = "the live stream"
     private var connectingSince: Double?
     private var liveSince: Double?
     private var streamSeen = false
@@ -68,27 +72,39 @@ public struct RecordingWatch: Sendable {
 
     public init() {}
 
-    /// Someone pressed Stop in Spotter for this recorder.
-    public mutating func expectStop(_ id: String) {
-        memories[id, default: Memory()].stopExpected = true
-        memories[id]?.stoppedAt = nil
-        stoppedOnPurpose = true
+    /// Someone pressed Record, so every recorder is missed again if it isn't recording.
+    public mutating func expectStart() {
+        for id in memories.keys { memories[id]?.quiet = false }
     }
 
-    /// The stop didn't go through after all.
+    /// Someone pressed Stop in Spotter, which is for every recorder.
+    public mutating func expectStop() {
+        for id in memories.keys {
+            let wasRecording = memories[id]?.recording == true
+            memories[id]?.stopExpected = wasRecording
+            memories[id]?.stoppedAt = nil
+            memories[id]?.quiet = true
+        }
+    }
+
+    /// The stop didn't go through after all. One that wasn't recording anyway isn't missed.
     public mutating func stopFailed(_ id: String) {
         memories[id]?.stopExpected = false
-        stoppedOnPurpose = false
+        if memories[id]?.recording == true { memories[id]?.quiet = false }
     }
+
+    /// It's another recorder from now on (a new address), so what the old one did doesn't count.
+    public mutating func forget(_ id: String) { memories[id] = nil }
 
     public mutating func expectStreamEnd() { streamEndExpected = true; streamStoppedAt = nil }
     public mutating func streamEndFailed() { streamEndExpected = false }
 
-    /// A person has seen that something stopped.
-    public mutating func dismiss() {
-        for id in memories.keys { memories[id]?.stoppedAt = nil }
-        streamStoppedAt = nil
-        stoppedOnPurpose = true
+    /// A person has seen that this recorder, or the stream, stopped.
+    public mutating func dismiss(_ about: String) {
+        if about == Self.streamID { streamStoppedAt = nil; return }
+        guard memories[about]?.stoppedAt != nil else { return }
+        memories[about]?.stoppedAt = nil
+        memories[about]?.quiet = true
     }
 
     /// When this recorder started, if Spotter saw it happen.
@@ -101,7 +117,7 @@ public struct RecordingWatch: Sendable {
         var out: [RecordingWarning] = []
         if mode != f.mode {
             if mode == nil || mode == .manual { serviceSince = now }
-            if mode != nil, f.mode != .manual { stoppedOnPurpose = false }
+            if mode != nil, f.mode != .manual { expectStart() }
             mode = f.mode
             modeSince = now
         }
@@ -128,7 +144,7 @@ public struct RecordingWatch: Sendable {
                     // Already going when Spotter first looked: no telling since when.
                     m.since = m.seen ? now : nil
                     m.stopExpected = false
-                    stoppedOnPurpose = false
+                    m.quiet = false
                     events.append(m.seen ? "\(r.name) started recording" : "\(r.name) is recording")
                 }
                 m.stoppedAt = nil
@@ -139,6 +155,8 @@ public struct RecordingWatch: Sendable {
             }
             m.seen = true
             m.recording = report.isRecording
+            // Old news, so it doesn't come back at the next service.
+            if let at = m.stoppedAt, !inService, now - at >= Self.oldNews { m.stoppedAt = nil }
 
             if report.isRecording {
                 let low = report.secondsLeft.map { $0 < f.lowDiskSeconds } ?? false
@@ -151,20 +169,21 @@ public struct RecordingWatch: Sendable {
                 if let fault = report.fault, fault != .diskFull || !low {
                     out.append(.init(level: fault == .droppingFrames ? .notice : .serious, text: "\(r.name) is recording, but it \(fault.words)."))
                 }
-            } else if let at = m.stoppedAt, inService || now - at < Self.oldNews {
+            } else if m.stoppedAt != nil {
                 out.append(.init(level: .serious, text: "\(r.name) stopped recording" + (report.fault.map { ": it \($0.words)." } ?? ", and nobody pressed Stop in Spotter."),
-                                 canDismiss: true))
+                                 about: r.id))
             } else {
                 idle.append(r)
             }
         }
 
-        if inService, !stoppedOnPurpose, now - serviceSince >= Self.timeToStart, !idle.isEmpty {
-            if idle.count == f.recorders.count {
-                let why = idle.compactMap { r in r.report.fault.map { "\(r.name) \($0.words)." } }
+        let missed = idle.filter { memories[$0.id]?.quiet != true }
+        if inService, now - serviceSince >= Self.timeToStart, !missed.isEmpty {
+            if missed.count == f.recorders.count {
+                let why = missed.compactMap { r in r.report.fault.map { "\(r.name) \($0.words)." } }
                 out.append(.init(level: .serious, text: (["Nothing is recording."] + (why.isEmpty ? ["Press Record."] : why)).joined(separator: " ")))
             } else {
-                for r in idle {
+                for r in missed {
                     out.append(.init(level: .serious, text: "\(r.name) isn't recording" + (r.report.fault.map { ": it \($0.words)." } ?? ".")))
                 }
             }
@@ -220,15 +239,22 @@ public struct RecordingWatch: Sendable {
                 out.append(.init(level: .serious, text: "The ATEM still can't reach \(s.service.isEmpty ? "the streaming service" : s.service). Check its internet connection and stream key."))
             }
         case .off, .stopping:
+            let wasTrying = connectingSince != nil
             connectingSince = nil
             if wasLive {
                 events.append("The live stream ended" + (streamEndExpected ? "" : ", and nobody ended it in Spotter"))
-                if !streamEndExpected { streamStoppedAt = now }
+                if !streamEndExpected { streamStoppedAt = now; streamGaveUp = false }
                 wasLive = false
+            } else if wasTrying, !streamEndExpected {
+                events.append("The ATEM stopped trying to go live")
+                streamStoppedAt = now
+                streamGaveUp = true
             }
+            if let at = streamStoppedAt, !inService, now - at >= Self.oldNews { streamStoppedAt = nil }
             if s.phase == .off { streamEndExpected = false }
-            if let at = streamStoppedAt, inService || now - at < Self.oldNews {
-                out.append(.init(level: .serious, text: "The live stream stopped, and nobody ended it in Spotter.", canDismiss: true))
+            if streamStoppedAt != nil {
+                out.append(.init(level: .serious, text: streamGaveUp ? "The ATEM stopped trying to go live, so you're not live. Check its internet connection and stream key."
+                                                                     : "The live stream stopped, and nobody ended it in Spotter.", about: Self.streamID))
             }
         }
         if s.failed, s.phase != .live { out.append(.init(level: .serious, text: "The ATEM has a problem with its live stream. Check its stream settings.")) }

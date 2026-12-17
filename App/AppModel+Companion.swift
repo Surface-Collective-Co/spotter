@@ -167,6 +167,7 @@ extension AppModel {
             if !confirmed, let ask = recordingQuestion(stream: forStream, on: on) {
                 return .json(409, ["ok": false, "needsConfirm": true, "error": ask.text, "okLabel": ask.ok])
             }
+            guard !(forStream ? streamBusy : recordingBusy) else { return .error(503, Self.stillBusy) }
             switch (forStream, on) {
             case (true, true): goLive()
             case (true, false): endStream()
