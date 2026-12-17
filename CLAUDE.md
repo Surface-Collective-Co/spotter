@@ -45,6 +45,8 @@ for church volunteers.
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).
 - This repository is public: never commit footage or pictures of people, a church's addresses or
   names, server addresses, keys, passwords or tokens.
+- DeckLink inputs are connected to once and never let go of (`Devices` in `DeckLinkBridge.cpp`): Blackmagic's driver can
+  crash the app when a device is released. Don't use `IDeckLinkIterator`; `testInputsAreNeverLetGoOf` guards it.
 - Settings decoding must stay forgiving (new fields get defaults); there is a test.
 - Never move real cameras from a session without the owner's OK and nobody using them.
 - Releases: `scripts/release.sh` (Release build signed with a Developer ID, notarized; build number =

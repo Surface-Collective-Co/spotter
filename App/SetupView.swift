@@ -1023,9 +1023,12 @@ struct ProgramFeedSection: View {
             """)
             .font(.callout).foregroundStyle(Palette.muted)
         } header: { Text("Program feed (what viewers see)") }
-        .onAppear {
-            inputs = ProgramFeedSource.availableInputs()
-            formats = ProgramFeedSource.formatChoices(for: model.programFeed.input)
+        .task {
+            // Off the main thread: Blackmagic's driver can take a moment to list its inputs the first time.
+            let input = model.programFeed.input
+            let found = await Task.detached { (ProgramFeedSource.availableInputs(), ProgramFeedSource.formatChoices(for: input)) }.value
+            inputs = found.0
+            if model.programFeed.input == input { formats = found.1 }
         }
     }
 
