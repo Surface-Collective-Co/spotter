@@ -240,18 +240,34 @@ final class EncoderTests: XCTestCase {
         let hello = Array("STREAM STATE:\nStatus: Idle\n\n".utf8)
         XCTAssertEqual(send(line, hello, hello.count, 0), hello.count)
         await wait("connects") { client.live.now.connected }
-        for _ in 0..<11_000 { await client.send("STREAM STATE:\n\n") }
-        try await Task.sleep(for: .milliseconds(300))
+        // How much the far end holds differs between Macs, so fill it until it takes no more. What's
+        // sent next is then held on this side.
+        func held() -> Int {
+            var n: Int32 = 0, size = socklen_t(MemoryLayout<Int32>.size)
+            getsockopt(line, SOL_SOCKET, SO_NREAD, &n, &size)
+            return Int(n)
+        }
+        let poll = "STREAM STATE:\n\n"
+        var sent = 0
+        while sent < held() + 15_000, sent < 20_000_000 {
+            for _ in 0..<500 { await client.send(poll) }
+            sent += 500 * poll.utf8.count
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertGreaterThan(sent, held(), "it's full")
         do { try await client.stream(true); XCTFail("should fail") } catch { XCTAssertEqual(error as? RecorderError, .unreachable) }
         await client.close()
         try await Task.sleep(for: .milliseconds(300))
         var patience = timeval(tv_sec: 2, tv_usec: 0)
         setsockopt(line, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
-        var heard = "", some = [UInt8](repeating: 0, count: 4096)
-        while case let n = recv(line, &some, some.count, 0), n > 0 { heard += String(decoding: some[..<n], as: UTF8.self) }
-        XCTAssertGreaterThan(heard.count, 50_000, "it was full")
-        XCTAssertLessThan(heard.count, 160_000, "and what was waiting never came")
-        XCTAssertFalse(heard.contains("Start"), "it would have gone live after all")
+        var heard = 0, words = "", some = [UInt8](repeating: 0, count: 65_536)
+        while case let n = recv(line, &some, some.count, 0), n > 0 {
+            heard += n
+            words += String(decoding: some[..<n], as: UTF8.self)
+        }
+        XCTAssertGreaterThan(heard, 0)
+        XCTAssertLessThan(heard, sent, "what was waiting never came")
+        XCTAssertFalse(words.contains("Start"), "it would have gone live after all")
     }
 
     func testSaysWhatsAtTheAddress() async throws {
