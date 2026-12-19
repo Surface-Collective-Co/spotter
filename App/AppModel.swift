@@ -86,6 +86,7 @@ final class AppModel {
     private(set) var lastScanNote: String?
     /// Refreshed with the pictures, so the screen notices tally starting or stopping.
     private(set) var tallyIsReceiving = false
+    private(set) var workspaceProgram: Set<Int> = []
     private(set) var suggestedInput: Int?
     private(set) var autoSwitchCountdown: Int?
     private(set) var lowerThirdOn = false
@@ -318,6 +319,8 @@ final class AppModel {
         programTicks += 1
         if programTicks % 3 == 0 { tickProgramFeed(); updateRecording() }
         let receiving = tally.isReceiving()
+        let inputs = receiving ? Set(tally.programInputs) : []
+        if inputs != workspaceProgram { workspaceProgram = inputs }
         if receiving != tallyIsReceiving {
             tallyIsReceiving = receiving
             if !receiving { autoArmed = false }
@@ -325,7 +328,7 @@ final class AppModel {
         }
         if receiving {
             lastReceivedTally = true
-            lastProgramInputs = Set(tally.programInputs)
+            lastProgramInputs = inputs
         }
         updateAtem()
         updateRecovery(s)
@@ -933,6 +936,7 @@ final class AppModel {
         lastProgramInputs = []
         autoArmed = false
         tallyIsReceiving = false
+        workspaceProgram = []
         autoDirector.reset()
         isSendingSwitcherCommand = false
         switcherMessage = nil
@@ -963,6 +967,16 @@ final class AppModel {
             c.switcherInput.map { SwitcherButtonConfig(id: c.id, name: c.name, source: RossTalk.input($0)) }
         }
         return cams + settings.switcher.extraSources
+    }
+
+    /// Read the board again at click time, including after a warning dialog.
+    func takeFromWorkspace(_ choice: WorkspaceTake) {
+        guard !isSendingSwitcherCommand, switcher.enabled, !autoArmed,
+              choice.mode == mode, choice.rehearsal == rehearsal,
+              choice.mix == switcher.smoothTakes, choice.make == switcher.make,
+              choice.isAvailable(buttons: switcherButtons,
+                                 program: tally.isReceiving() ? Set(tally.programInputs) : []) else { return }
+        take(choice.button.source)
     }
 
     func isOnProgram(_ source: String) -> Bool {
@@ -1704,6 +1718,8 @@ final class AppModel {
     }
 
     // MARK: - Service cues
+
+    var completedCues: Set<UUID> { cueProgress.completed }
 
     var nextCue: ServiceCue? { cueProgress.next(in: settings.cues) }
 

@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Spotter • Three operator concepts</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #eae9e5;
+      color: #212327;
+      font:
+        14px -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+    }
+    main {
+      width: min(1360px, 96%);
+      margin: 22px auto;
+    }
+    header,
+    nav,
+    .row,
+    .bar,
+    footer,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    header {
+      margin-bottom: 18px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 21px;
+      letter-spacing: -0.7px;
+    }
+    h2 {
+      font-size: clamp(24px, 2.5vw, 36px);
+      letter-spacing: -1px;
+    }
+    h3 {
+      font-size: 17px;
+    }
+    small,
+    .muted {
+      color: var(--muted, #63646a);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    button {
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+      background: var(--btn, #ffffff88);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 15px;
+      color: inherit;
+    }
+    button:hover:enabled {
+      box-shadow: inset 0 0 0 2px currentColor;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    button:focus-visible {
+      outline: 3px solid #549cff;
+      outline-offset: 2px;
+    }
+    nav {
+      gap: 4px;
+    }
+    nav .active {
+      background: #24242a;
+      color: white;
+    }
+    .tools button {
+      font-size: 13px;
+      padding: 8px 10px;
+    }
+    .label,
+    b,
+    time {
+      font:
+        600 12px ui-monospace,
+        monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .bar {
+      justify-content: space-between;
+      padding: 0 0 14px;
+    }
+    .spacer {
+      flex: 1;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 750;
+      font-size: 19px;
+      letter-spacing: -0.6px;
+    }
+    .brand img {
+      width: 31px;
+    }
+    .light {
+      color: #68dfad;
+    }
+    .app {
+      background: #121318;
+      color: #fafafa;
+      --muted: #b5b7c2;
+      --panel: #202127;
+      --btn: #303139;
+      --accent: #ffbb54;
+      --ink: #211806;
+      padding: 18px;
+      border-radius: 18px;
+      box-shadow: 0 12px 26px #2222;
+    }
+    .panel {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .accent,
+    .selected {
+      background: var(--accent);
+      color: var(--ink);
+    }
+    .grid,
+    .modes,
+    .sources,
+    .pair,
+    .sheet {
+      display: grid;
+      gap: 12px;
+    }
+    .grid,
+    .sources {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .modes {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+    }
+    .modes button {
+      padding: 16px 5px;
+      font-size: 16px;
+    }
+    .grid {
+      margin: 14px 0;
+    }
+    .frame {
+      display: block;
+      aspect-ratio: 16/9;
+      position: relative;
+      overflow: hidden;
+      border-radius: 7px;
+      background: #0c0c15;
+      isolation: isolate;
+    }
+    .frame img {
+      display: block;
+      width: 100%;
+      transform-origin: 50% 45%;
+    }
+    .cam0 img {
+      transform: translateY(3%) scale(2.8);
+    }
+    .cam1 img {
+      transform: scale(1.45);
+    }
+    .frame:after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 3px var(--edge, transparent);
+    }
+    .air {
+      --edge: #ff555f;
+    }
+    .next {
+      --edge: #56e2ad;
+    }
+    .badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: #fff;
+      background: #141620db;
+      padding: 5px 8px;
+      border-radius: 4px;
+      font:
+        700 11px ui-monospace,
+        monospace;
+      letter-spacing: 0.07em;
+    }
+    .air .badge {
+      background: #c82638;
+    }
+    .next .badge {
+      background: #55e0aa;
+      color: #00291c;
+    }
+    .meta {
+      margin: 10px 0 0;
+    }
+    .sources {
+      flex: 1;
+      gap: 8px;
+    }
+    .sources button {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px;
+      text-align: left;
+    }
+    .sources .frame {
+      width: 38%;
+    }
+    .sources .badge {
+      display: none;
+    }
+    .sources button:disabled {
+      opacity: 1;
+      background: #50262d;
+    }
+    .switch {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-top: 10px;
+    }
+    .warn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #ffdc9d;
+      color: #45270c;
+      border-radius: 9px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .warn button {
+      background: #fff9;
+    }
+    .app.B {
+      background: #faf9f4;
+      color: #17362f;
+      --panel: #eceee7;
+      --btn: #e6ebe5;
+      --muted: #58685e;
+      --accent: #115949;
+      --ink: white;
+      padding: 24px;
+    }
+    .B .light {
+      color: #167055;
+    }
+    .sheet {
+      grid-template-columns: 27% 1fr;
+      gap: 28px;
+      border-top: 1px solid #d6dbd5;
+      padding-top: 20px;
+    }
+    .sheet aside {
+      border-right: 1px solid #d6dbd5;
+      padding-right: 20px;
+    }
+    .sheet button.cue {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 7px 0;
+      padding: 14px;
+      background: transparent;
+      font-size: 17px;
+    }
+    .cue time {
+      display: block;
+      margin-bottom: 5px;
+      opacity: 0.82;
+    }
+    .sheet button.cue.selected {
+      background: #cde8d9;
+      color: #124e41;
+    }
+    .B h2 {
+      font:
+        normal 36px Georgia,
+        serif;
+    }
+    .story {
+      display: grid;
+      grid-template-columns: 2.1fr 1fr;
+      gap: 14px;
+      margin: 16px 0;
+    }
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+    .stack button {
+      padding: 0;
+      background: none;
+      text-align: left;
+    }
+    .stack .frame {
+      aspect-ratio: 1.95;
+    }
+    .B .action {
+      padding: 16px 22px;
+    }
+    .C {
+      background: #090f18;
+      --panel: #131e2c;
+      --btn: #213044;
+      --accent: #94c7ff;
+      --ink: #081625;
+      --muted: #abbfd6;
+      border-radius: 10px;
+    }
+    .C button,
+    .C .frame,
+    .C .panel {
+      border-radius: 4px;
+    }
+    .pair {
+      grid-template-columns: 1fr 1fr;
+      margin: 8px 0 14px;
+    }
+    .C .sources button:disabled {
+      background: #45212c;
+    }
+    .C .sources button.pick {
+      box-shadow: inset 0 0 0 2px #56e2ad;
+    }
+    .C .action {
+      min-width: 180px;
+      font-size: 17px;
+      padding: 20px;
+    }
+    .C .modes button {
+      font-size: 14px;
+      padding: 10px 4px;
+    }
+    .C .modes {
+      flex: 1;
+    }
+    .bottom {
+      margin-top: 15px;
+    }
+    .note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr 1.2fr;
+      gap: 28px;
+      margin: 24px 5px;
+      line-height: 1.55;
+    }
+    .summary p {
+      margin-top: 4px;
+    }
+    .summary .label {
+      color: #686967;
+    }
+    footer {
+      border-top: 1px solid #cccac4;
+      padding: 13px 0;
+      color: #606163;
+      font-size: 13px;
+    }
+    @media (max-width: 1000px) {
+      .switch {
+        flex-wrap: wrap;
+      }
+      .sources {
+        flex-basis: 100%;
+      }
+      .modes button,
+      .C .modes button {
+        font-size: 13px;
+      }
+      .sheet {
+        grid-template-columns: 30% 1fr;
+        gap: 12px;
+      }
+      .panel {
+        padding: 9px;
+      }
+      .grid {
+        gap: 6px;
+      }
+      .C .modes {
+        flex-basis: 100%;
+      }
+    }
+    @media (max-width: 740px) {
+      .app,
+      .app.B {
+        padding: 12px;
+      }
+      .grid,
+      .sheet,
+      .summary,
+      .pair {
+        grid-template-columns: 1fr;
+      }
+      .summary {
+        gap: 12px;
+      }
+      .modes {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .sheet aside {
+        border: 0;
+        padding: 0;
+      }
+      .sheet button.cue {
+        width: auto;
+        display: inline-block;
+        font-size: 13px;
+        padding: 8px;
+        margin: 2px;
+      }
+      .story {
+        display: block;
+      }
+      .stack {
+        grid-template-columns: 1fr 1fr;
+        margin-top: 8px;
+      }
+      .sources button {
+        display: block;
+        font-size: 12px;
+      }
+      .sources .frame {
+        width: 100%;
+        margin-bottom: 5px;
+      }
+      .grid .panel {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 8px;
+      }
+      .grid .frame {
+        grid-row: 1/3;
+      }
+      .grid .bar {
+        padding: 0;
+      }
+      .grid .meta {
+        margin: 0;
+      }
+      .badge {
+        font-size: 10px;
+        top: 5px;
+        left: 5px;
+      }
+      nav button {
+        padding: 10px 7px;
+        font-size: 13px;
+      }
+      .C .action {
+        min-width: 0;
+      }
+      .pair .frame {
+        max-width: 400px;
+        margin: auto;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>Spotter <small> / Design study</small></h1>
+      <nav></nav>
+      <div class="tools"></div>
+    </header>
+    <div id="mock"></div>
+    <section class="summary"></section>
+    <footer>
+      <span
+        >Offline simulation · Illustrations only · No equipment connected</span
+      ><span>Try a shot change, select Prayer, then simulate tally loss.</span>
+    </footer>
+  </main>
+  <script>
+    const names = ["Speaker", "Stage", "Room"],
+      modes = [
+        "Worship",
+        "Preaching",
+        "Announcements",
+        "Prayer",
+        "Invitation",
+        "Hands Off",
+      ];
+    const designs = [
+      [
+        "Console",
+        "Refine the current app",
+        "For a familiar crew",
+        "Keep the moment buttons, camera grid and direct switcher. Fold recording and stream health into the title bar. Each tile explains what the camera is doing.",
+        "One click puts a source on air. Fast during worship, but a mistaken click can reach viewers.",
+      ],
+      [
+        "Service guide",
+        "Rebuild around the plan",
+        "For a first Sunday",
+        "Bring the run of show into the main window. Select a moment to see one suggested shot and why. A volunteer can accept it or pick another view.",
+        "The plan needs upkeep. An unscheduled change takes more attention, so manual moments stay available.",
+      ],
+      [
+        "Director",
+        "Rebuild around the cut",
+        "For a dedicated director",
+        "Keep Preview and Program in fixed positions. Select a source below the monitors, inspect the framing, then take it. The service moment still controls camera jobs.",
+        "Every change needs a second action. This design also needs reliable preview routing and tally feedback.",
+      ],
+    ];
+    let view = Math.max(
+        0,
+        ["console", "guide", "director"].indexOf(location.hash.slice(1)),
+      ),
+      live,
+      preview,
+      mode,
+      lost,
+      mix,
+      msg,
+      manual,
+      prior;
+    function reset() {
+      live = 0;
+      preview = 1;
+      mode = 1;
+      lost = false;
+      mix = true;
+      manual = false;
+      msg = "Preaching selected. Speaker is on air.";
+      render();
+    }
+    const btn = (text, act, cls = "", disabled = false) =>
+      `<button data-act="${act}" class="${cls}" ${disabled ? "disabled" : ""}>${text}</button>`;
+    function frame(i, label = true) {
+      const status = lost
+        ? "UNCONFIRMED"
+        : i === live
+          ? "ON AIR"
+          : i === preview
+            ? "PREVIEW"
+            : "STANDBY";
+      return `<span class="frame cam${i} ${lost ? "" : i === live ? "air" : i === preview ? "next" : ""}"><img src="stage.svg" alt="${names[i]} shot">${label ? `<span class="badge">${status}</span>` : ""}</span>`;
+    }
+    const buttons = () =>
+      '<div class="modes">' +
+      modes
+        .map((m, i) => btn(m, "m" + i, i === mode ? "selected" : ""))
+        .join("") +
+      "</div>";
+    const transition = () =>
+      '<div class="row">' +
+      btn("Mix", "mix", mix ? "selected" : "") +
+      btn("Cut", "cut", mix ? "" : "selected") +
+      "</div>";
+    function sources() {
+      return (
+        '<div class="sources">' +
+        names
+          .map((n, i) =>
+            btn(
+              frame(i, false) +
+                `<span>${n}<br><small>${lost ? "Unknown" : i === live ? "On air" : view === 2 ? (i === preview ? "Preview" : "Select") : mix ? "Mix to" : "Cut to"}</small></span>`,
+              "s" + i,
+              i === preview && !lost && view === 2 ? "pick" : "",
+              lost || i === live,
+            ),
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+    function consoleView() {
+      return (
+        buttons() +
+        '<div class="grid">' +
+        names
+          .map(
+            (n, i) =>
+              `<div class="panel"><div class="bar"><h3>${n}</h3><small>Cam 0${i + 1}</small></div>${frame(i)}<div class="meta muted">${lost ? "Check tally" : i === live ? "On air · Holding steady" : mode === 5 ? "Manual control" : i === 0 && mode === 1 ? "Following speaker" : i === 2 ? "Fixed wide shot" : "At saved shot"}</div></div>`,
+          )
+          .join("") +
+        '</div><div class="panel"><div class="row"><h3>On the screen</h3><small>Direct take</small></div><div class="switch">' +
+        sources() +
+        transition() +
+        "</div></div>"
+      );
+    }
+    function guide() {
+      const sequence = [0, 2, 1, 3, 4],
+        times = ["9:30", "9:48", "9:55", "10:25", "10:30"],
+        ideal = [1, 0, 0, 2, 1, null][mode];
+      return `<div class="sheet"><aside><div class="bar"><b>Sunday service</b></div>${sequence.map((m, i) => btn("<time>" + times[i] + (mode === m ? " · NOW" : "") + "</time>" + modes[m], "m" + m, "cue " + (mode === m ? "selected" : ""))).join("")}${btn("Hands Off", "m5", mode === 5 ? "selected" : "")}</aside><div>
+<div class="bar"><h2>${modes[mode]}</h2><small>${lost ? "Last confirmed shot" : "Viewers see"} · ${names[live]}</small></div>
+<div class="story">${frame(live)}<div class="stack">${names.map((n, i) => (i === live ? "" : btn(frame(i) + "Choose " + n, "s" + i, "", lost))).join("")}</div></div>
+<div class="panel bar" style="padding:16px;margin:0"><div><h3>${lost ? "Check the switcher" : manual ? "Your choice · " + names[preview] : ideal === null ? "Manual direction" : ideal === live ? "Stay on " + names[live] : "Suggested · " + names[ideal]}</h3><small>${lost ? "Shot changes paused" : manual ? "Ready for your decision." : ["Show the whole band.", "Keep the speaker in focus.", "Show who’s speaking.", "Move away from the close-up for prayer.", "Include the front of the stage.", "Choose a shot above."][mode]}</small></div>
+${manual || (ideal !== live && ideal !== null) ? btn("Show " + names[preview], "take", "accent action", lost) : ""}${manual ? btn("Cancel", "cancel") : ""}</div></div></div>`;
+    }
+    function director() {
+      return `<div class="pair">${[preview, live].map((i, j) => `<div><div class="bar"><b>${j ? "Program" : "Preview"} / 0${i + 1}</b><h3>${names[i]}</h3></div>${frame(i)}</div>`).join("")}</div><div class="switch panel">${sources()}${transition()}${btn((mix ? "Mix" : "Cut") + " → " + names[preview], "take", "accent action", lost)}</div><div class="row bottom"><b>Moment</b>${buttons()}</div>`;
+    }
+    function render() {
+      document.querySelector("nav").innerHTML = designs
+        .map((d, i) =>
+          btn("0" + (i + 1) + " " + d[0], "v" + i, i === view ? "active" : ""),
+        )
+        .join("");
+      document.querySelector(".tools").innerHTML =
+        btn(lost ? "Restore tally" : "Lose tally", "loss") +
+        btn("Reset demo", "reset");
+      document.querySelector("#mock").innerHTML =
+        `<div class="app ${"ABC"[view]}"><div class="bar"><div class="brand"><img src="../../App/Assets.xcassets/AppIcon.appiconset/icon_128x128.png" alt="">Spotter</div><span class="spacer"></span><b class="light">● Streaming</b><b>● REC 00:32:16</b><span class="muted">${lost ? "Tally lost" : "Tally connected"}</span></div>
+${lost ? '<div class="warn"><strong>On-air source unknown. Takes paused until tally returns.</strong>' + btn("Restore tally", "loss") + "</div>" : ""}
+${[consoleView, guide, director][view]()}<div class="note" role="status">${msg}</div></div>`;
+      let [, type, who, how, cost] = designs[view];
+      document.querySelector(".summary").innerHTML =
+        `<div><div class="label">${type}</div><h3>${who}</h3></div><div><div class="label">How it works</div><p>${how}</p></div><div><div class="label">Tradeoff</div><p>${cost}</p></div>`;
+    }
+    function suggest() {
+      if (manual) preview = prior;
+      manual = false;
+      let i = [1, 0, 0, 2, 1, null][mode];
+      if (view === 1 && i !== null && i !== live) preview = i;
+    }
+    function take(i) {
+      if (lost || i === live) return;
+      preview = live;
+      live = i;
+      manual = false;
+      msg = names[i] + " is on air. " + (mix ? "Mix" : "Cut") + " complete.";
+      suggest();
+    }
+    document.addEventListener("click", (e) => {
+      let a = e.target.closest("button")?.dataset.act;
+      if (!a) return;
+      let i = Number(a[1]);
+      if (a === "reset") return reset();
+      if (a[0] === "v") {
+        view = i;
+        history.replaceState(
+          null,
+          "",
+          "#" + ["console", "guide", "director"][i],
+        );
+        return reset();
+      }
+      if (a === "loss") {
+        lost = !lost;
+        msg = lost
+          ? "Check the switcher connection."
+          : "Tally restored. " + names[live] + " is on air.";
+      } else if (a === "mix" || a === "cut") {
+        mix = a === "mix";
+        msg = (mix ? "Smooth mix" : "Straight cut") + " selected.";
+      } else if (a[0] === "m") {
+        mode = i;
+        suggest();
+        msg =
+          modes[i] +
+          " selected. " +
+          (lost ? "Waiting for tally." : names[live] + " stays on air.");
+      } else if (a === "take") take(preview);
+      else if (a === "cancel") {
+        suggest();
+        msg = "Shot choice cleared.";
+      } else if (a[0] === "s" && !lost) {
+        if (!view) take(i);
+        else {
+          if (!manual) prior = preview;
+          preview = i;
+          manual = true;
+          msg = names[i] + " in preview. " + names[live] + " stays on air.";
+        }
+      }
+      render();
+      if (e.detail === 0)
+        document.querySelector('[data-act="' + a + '"]')?.focus();
+    });
+    reset();
+  </script>
+</html>
