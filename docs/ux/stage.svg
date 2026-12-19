@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#272859"/><stop offset=".45" stop-color="#b26a83"/><stop offset=".72" stop-color="#ffb075"/><stop offset="1" stop-color="#784979"/></linearGradient>
+<radialGradient id="wall"><stop stop-color="#634583"/><stop offset="1" stop-color="#110f21"/></radialGradient>
+<linearGradient id="coat"><stop stop-color="#15172b"/><stop offset=".45" stop-color="#343956"/><stop offset=".9" stop-color="#1a1d32"/><stop offset="1" stop-color="#78516b"/></linearGradient>
+<linearGradient id="skin"><stop stop-color="#a95038"/><stop offset=".62" stop-color="#ea9663"/><stop offset="1" stop-color="#ffca88"/></linearGradient>
+<pattern id="slats" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="8" height="12" fill="#0e0b1c" opacity=".55"/></pattern>
+<g id="wing"><rect width="234" height="440" fill="url(#slats)"/><path d="M49 109V369M86 78V337M123 46V304M160 14V272" stroke="#f4a667" stroke-width="5"/><path d="M49 109V369M86 78V337M123 46V304M160 14V272" stroke="#fff4cf" stroke-width="2"/><path d="M170 0L12 445H158L183 0" fill="#9c92ff" opacity=".12"/></g>
+<g id="seat" fill="#080812"><ellipse rx="20" ry="24"/><path d="M-54 76Q-53 23 -12 18H12Q52 21 54 76"/></g>
+<g id="mic" stroke="#090913" stroke-width="4"><path d="M0 0V143L-25 165M0 143L22 165M-24 12L51 -35"/><path d="M43 -30l21 -12" stroke-width="9" stroke-linecap="round"/></g>
+</defs>
+<rect width="960" height="540" fill="url(#wall)"/><use href="#wing"/><use href="#wing" transform="translate(960) scale(-1 1)"/>
+<rect x="230" y="12" width="500" height="282" fill="url(#sky)"/>
+<circle cx="615" cy="182" r="32" fill="#ffe3ae"/>
+<path fill="#874f72" d="M230 188l86 -29 87 48 70 -25 81 33 98 -36 78 28v87H230"/>
+<path fill="#513a64" d="M230 198l70 22 106 -31 97 48 64 -15 34 6 129 -68v134H230"/>
+<path fill="#282341" d="M230 196l144 42 61 -9 91 26 128 -36 76 -12v87H230"/>
+<path fill="#15152a" d="M230 230l200 37 106 -8 64 10 130 -26v51H230"/>
+<text x="480" y="117" text-anchor="middle" font-family="Georgia,serif" font-size="48" fill="ivory" font-style="italic">Abide</text>
+<text x="480" y="144" text-anchor="middle" font-family="Arial" font-size="9" letter-spacing="4" fill="white">JOHN 15</text>
+<path fill="#201a31" d="M0 424H960V540H0"/><path stroke="#514368" stroke-width="3" d="M0 451H960M0 467H960"/>
+<use href="#mic" x="191" y="265"/><use href="#mic" x="761" y="269"/>
+<path stroke="#10101c" stroke-width="7" d="M70 313l115 118M180 313L65 431"/><rect x="40" y="300" width="166" height="22" fill="#100e1c"/>
+<g fill="#171629" stroke="#696082" stroke-width="3"><circle cx="861" cy="389" r="43"/><rect x="799" y="316" width="50" height="34"/><rect x="865" y="309" width="54" height="31"/></g>
+<path stroke="#bb8761" stroke-width="5" d="M780 295l65 -10M881 274l62 9"/>
+<ellipse cx="480" cy="440" rx="94" ry="9" fill="#100d1f"/>
+<g transform="translate(480 180)">
+<path fill="#111122" d="M-33 130H33L28 249l14 11H8L0 159 -10 260H-44L-30 248Z"/>
+<path fill="url(#skin)" d="M-13 43v19l13 17 17 -18 -5 -28"/>
+<path fill="#f9ebd6" d="M-19 55L0 67 17 55 32 145H-27"/>
+<path fill="url(#coat)" d="M-15 53L-43 64Q-51 68 -56 113L-33 121 -37 158 -6 155 0 132ZM16 53L43 64 56 101 37 116 37 157 5 155 1 132Z"/>
+<path fill="#505573" d="M-16 53L-27 68 -20 71 -25 76 0 132ZM16 53L28 70 21 72 25 78 1 132Z"/>
+<path fill="url(#skin)" d="M-18 17Q-18 -2 3 1Q25 2 19 34L14 47 5 52 -10 45 -17 32Q-24 19 -18 22Z"/>
+<path fill="#30202b" d="M-17 24Q-29 4 -12 2Q2 -9 17 1L22 13 15 10Q6 16 -9 13L-14 28Z"/>
+<path fill="#4a2830" d="M-14 28Q-4 42 6 35L17 37Q16 54 5 53Q-13 51 -14 28"/>
+<path stroke="#48232a" stroke-width="2" d="M-8 24l7 1M10 24h6"/><path fill="#b76143" d="M6 23l4 10 -6 1"/><path stroke="#fff3cc" d="M3 39h8"/>
+<path fill="url(#coat)" d="M-55 99Q-59 122 -42 122L-13 102 -21 89ZM36 100L58 78 71 88Q57 145 33 113"/>
+<path fill="url(#skin)" d="M-23 92L-19 78 -7 69 -5 72 -10 82 6 77Q11 90 -16 101ZM58 80L56 68 59 57 63 69 75 55 80 60 76 77 69 86Z"/>
+</g>
+<path fill="#120f1e" d="M416 316H544V326H416ZM473 325H487V435H473ZM436 435H524V441H436Z"/>
+<path fill="#f6d9b8" d="M431 308L468 310 480 314 495 309 530 307 526 316H434Z"/>
+<use href="#seat" x="26" y="480"/><use href="#seat" x="121" y="498"/><use href="#seat" x="202" y="472"/><use href="#seat" x="287" y="489"/><use href="#seat" x="372" y="479"/><use href="#seat" x="460" y="508"/><use href="#seat" x="556" y="486"/><use href="#seat" x="644" y="499"/><use href="#seat" x="738" y="470"/><use href="#seat" x="828" y="491"/><use href="#seat" x="915" y="479"/>
+</svg>

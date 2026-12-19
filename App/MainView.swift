@@ -17,6 +17,7 @@ struct MainView: View {
     @Environment(\.openWindow) private var openWindow
     /// The camera whose page is open, or empty for all cameras.
     @SceneStorage("bigCamera") private var bigCameraRaw = ""
+    @SceneStorage("operatorWorkspace") private var workspace = OperatorWorkspace.guide
     @State private var confirmInstall = false
 
     private var bigCamera: Binding<UUID?> {
@@ -31,6 +32,7 @@ struct MainView: View {
     private func applyTestBigCamera() {
         guard let n = ProcessInfo.processInfo.environment["SPOTTER_TEST_BIG"].flatMap(Int.init),
               model.settings.cameras.indices.contains(n - 1) else { return }
+        workspace = .cameras
         bigCameraRaw = model.settings.cameras[n - 1].id.uuidString
     }
 
@@ -39,18 +41,22 @@ struct MainView: View {
             let compact = geo.size.height < 800 || geo.size.width < 1100
             VStack(spacing: 0) {
                 header(compact: compact, narrow: geo.size.width < 1000)
-                ModeBar(compact: compact)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, compact ? 10 : 14)
+                if workspace == .cameras {
+                    ModeBar(compact: compact).padding(.horizontal, 20).padding(.bottom, 8)
+                }
                 ServiceControls().padding(.horizontal, 20).padding(.bottom, 4)
                 RecordingBar().padding(.horizontal, 20).padding(.bottom, 8)
-                CameraArea(bigCamera: bigCamera)
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if model.switcher.enabled {
-                    SwitcherStrip(compact: compact)
+                if workspace == .cameras {
+                    CameraArea(bigCamera: bigCamera)
                         .padding(.horizontal, 20)
-                        .padding(.top, compact ? 10 : 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if model.switcher.enabled {
+                        SwitcherStrip(compact: compact).padding(.horizontal, 20).padding(.top, 10)
+                    }
+                } else {
+                    OperatorDesk(guide: workspace == .guide)
+                        .id(workspace)
+                        .padding(.horizontal, 16)
                 }
             }
             .padding(.bottom, compact ? 12 : 16)
@@ -81,6 +87,12 @@ struct MainView: View {
                 .font(.system(size: compact ? 18 : 22, weight: .bold, design: .rounded))
                 .fixedSize()
                 .padding(.leading, 66) // room for the window's close/minimise buttons
+            Picker("Workspace", selection: $workspace) {
+                ForEach(OperatorWorkspace.allCases, id: \.self) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
             Text(model.mode.explanation)
                 .font(.callout)
                 .foregroundStyle(Palette.muted)
@@ -117,7 +129,9 @@ struct MainView: View {
                         Text("Spotter closes, updates and opens again by itself in about 10 seconds. Cameras hold still meanwhile, and phones reconnect on their own.")
                     }
             }
-            if model.settings.cameras.count > 1 { viewPicker }
+            if workspace == .cameras && model.settings.cameras.count > 1 {
+                viewPicker.pickerStyle(.menu).frame(maxWidth: 160)
+            }
             Group {
                 Button { openWindow(id: "service") } label: { Label("Service", systemImage: "checklist") }
                 Button { openWindow(id: "learn") } label: {
@@ -138,15 +152,13 @@ struct MainView: View {
         .padding(.bottom, compact ? 8 : 12)
     }
 
-    /// "Tabs" along the top: all cameras, or one camera's page.
+    /// Keep the camera picker compact beside the workspace selector.
     private var viewPicker: some View {
         Picker("Show", selection: bigCamera) {
             Text("All cameras").tag(UUID?.none)
             ForEach(model.settings.cameras) { c in Text(c.name).tag(UUID?.some(c.id)) }
         }
         .labelsHidden()
-        .pickerStyle(.segmented)
-        .fixedSize()
         .help("Show every camera the same size, or one camera's page with all its controls (Esc goes back to all)")
     }
 }
@@ -163,6 +175,7 @@ private struct IconsWhenNarrow: ViewModifier {
 struct ModeBar: View {
     @Environment(AppModel.self) private var model
     var compact = false
+    var director = false
 
     var body: some View {
         HStack(spacing: compact ? 8 : 10) {
@@ -173,15 +186,15 @@ struct ModeBar: View {
                     model.setMode(m)
                 } label: {
                     VStack(spacing: compact ? 3 : 6) {
-                        Image(systemName: m.symbol).font(.system(size: compact ? 17 : 22, weight: .semibold))
+                        if !director { Image(systemName: m.symbol).font(.system(size: compact ? 17 : 22, weight: .semibold)) }
                         Text(m.title).font(.system(size: compact ? 14 : 17, weight: .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
                     .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, minHeight: compact ? 50 : 72)
+                    .frame(maxWidth: .infinity, minHeight: director ? 34 : compact ? 50 : 72)
                     .foregroundStyle(selected ? Color.black : Color.white)
-                    .background(selected ? (m == .manual ? Color.white : Palette.accent) : Palette.raised,
+                    .background(selected ? (m == .manual ? Color.white : director ? Color.cyan : Palette.accent) : Palette.raised,
                                 in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(selected ? 0 : 0.08)))
                     .contentShape(RoundedRectangle(cornerRadius: 12))
