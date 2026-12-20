@@ -198,7 +198,14 @@ extension AppModel {
             let snap = snapshots[c.id]
             let live: Bool? = knows ? (snap?.onAir ?? false) : nil
             let key = c.id.uuidString
-            s.log.add(LearnSample(t: t, camera: key, position: p, onAir: live, mode: mode, byHand: true))
+            let people: [LearnPerson] = (snap?.tracks ?? []).compactMap { tr in
+                if tr.box.maxY > 0.97 && tr.box.minY > 0.5 { return nil }
+                guard tr.box.height > 0.01 else { return nil }
+                return LearnPerson(x: tr.box.midX, y: tr.box.midY, bottom: tr.box.maxY, height: tr.box.height,
+                                   torso: tr.body?.torso, facing: tr.body?.facing,
+                                   speed: hypot(tr.velocity.dx, tr.velocity.dy))
+            }
+            s.log.add(LearnSample(t: t, camera: key, position: p, onAir: live, mode: mode, byHand: true, people: people))
             s.samples += 1
             // A cut: this camera just went on the screen.
             // (A camera already live when watching starts wasn't just cut to.)
@@ -234,17 +241,26 @@ extension AppModel {
         guard !learnAnalysing.contains(folder) else { return }
         learnAnalysing.insert(folder)
         let log = LearnLog(folder: folder)
+        let storeRef = learnedStore
         Task {
             defer { learnAnalysing.remove(folder) }
-            let result: LearnResult? = await Task.detached(priority: .utility) {
+            let analysed: (result: LearnResult, memory: LearnedMemory)? = await Task.detached(priority: .utility) {
                 guard let rec = log.read() else { return nil }
-                return LearnAnalyzer.analyze(rec, readings: LearnAnalyzer.readPictures(rec, log: log))
+                let session = LearnAnalyzer.readSession(rec, log: log)
+                let result = LearnAnalyzer.analyze(rec, readings: session.readings, peopleReadings: session.people)
+                var mem = storeRef.load()
+                if result.info.kind != .recording {
+                    mem.ingest(LearnedSessionDigest.from(sessionKey: folder.lastPathComponent, result: result))
+                    storeRef.save(mem)
+                }
+                return (result, mem)
             }.value
-            guard let result else { return }
+            guard let analysed else { return }
+            let result = analysed.result
             var changes: [LearnedChange] = []
             if settings.learn.adoptChanges, result.info.kind != .recording {
                 var s = settings
-                changes = LearnAdoption.plan(result, settings: s).filter { LearnAdoption.apply($0, to: &s) }
+                changes = LearnAdoption.plan(result, memory: analysed.memory, settings: s).filter { LearnAdoption.apply($0, to: &s) }
                 if !changes.isEmpty { applyLearnedSettings(s) }
             }
             let (names, places) = await nameStyles(result, log: log)
@@ -255,6 +271,19 @@ extension AppModel {
             learnStatus = outcome.report.headline
             loadLearnSessions()
         }
+    }
+
+    /// Forgets multi-session cumulative learned memory and any learned bounds, speeds, and director weights.
+    func clearLearnedMemory() {
+        learnedStore.clear()
+        var s = settings
+        for i in s.cameras.indices {
+            s.cameras[i].operatingBounds = nil
+            s.cameras[i].learnedMotion = nil
+        }
+        s.directorPreferences = nil
+        applyLearnedSettings(s)
+        learnStatus = "Cleared learned bounds, speeds, and cumulative memory."
     }
 
     /// Asks Claude what the busiest styles show, when a key is set and the month's budget allows.
