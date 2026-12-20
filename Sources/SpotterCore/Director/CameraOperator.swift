@@ -30,6 +30,7 @@ public final class CameraOperator: @unchecked Sendable {
     private let detectQueue = DispatchQueue(label: "spotter.detect", qos: .userInitiated)
 
     private var job: CameraJob = .stayPut
+    private var serviceMode: ServiceMode = .manual
     private var followFraming = FollowFraming()
     private var paused = false
     private var latestFrame: CVPixelBuffer?
@@ -109,6 +110,7 @@ public final class CameraOperator: @unchecked Sendable {
             job = j
         }
     }
+    public func setServiceMode(_ m: ServiceMode) { lock.withLock { serviceMode = m } }
     public func setPaused(_ p: Bool) { lock.withLock { paused = p } }
     /// Headroom and placement for this camera's follow shots right now.
     public func setFollowFraming(_ f: FollowFraming) { lock.withLock { followFraming = f } }
@@ -199,7 +201,10 @@ public final class CameraOperator: @unchecked Sendable {
                                               stageZone: config.stageZone, lens: config.lens ?? .marshallGuess,
                                               idleShotID: config.idleShotID, followFraming: followFraming,
                                               framingVerticalOffset: config.framingVerticalOffset,
-                                              framingSizeOffset: config.framingSizeOffset)
+                                              framingSizeOffset: config.framingSizeOffset,
+                                              operatingBounds: config.operatingBounds,
+                                              learnedMotion: config.learnedMotion,
+                                              serviceMode: serviceMode)
             return brain.step(inputs)
         }
         lock.withLock { status = newStatus }

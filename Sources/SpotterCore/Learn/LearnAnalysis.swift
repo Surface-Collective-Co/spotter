@@ -16,7 +16,62 @@ public struct CameraMove: Codable, Equatable, Sendable {
     public var eased: Bool
     public var onAir: Bool?
     public var mode: ServiceMode?
+    /// Typical cruising speed across the move, in picture widths a second.
+    public var medianWidthsPerSecond: Double
+    /// Speed in the opening quarter of the move (how softly it starts).
+    public var entryWidthsPerSecond: Double
+    /// Speed in the closing quarter of the move (how softly it settles).
+    public var exitWidthsPerSecond: Double
+    /// Smoothness score 0...1 (1 = very soft start and stop relative to cruising/peak speed).
+    public var easeScore: Double
+    /// Total distance travelled across the picture, in picture widths.
+    public var distanceWidths: Double
+    /// Signed change in zoom units.
+    public var zoomDelta: Int
     public var seconds: Double { end - start }
+
+    public init(camera: String, start: Double, end: Double, from: PTZPosition, to: PTZPosition,
+                peakWidthsPerSecond: Double, peakDegreesPerSecond: Double, peakZoomRate: Double,
+                eased: Bool, onAir: Bool? = nil, mode: ServiceMode? = nil,
+                medianWidthsPerSecond: Double = 0, entryWidthsPerSecond: Double = 0, exitWidthsPerSecond: Double = 0,
+                easeScore: Double = 1, distanceWidths: Double = 0, zoomDelta: Int = 0) {
+        self.camera = camera; self.start = start; self.end = end; self.from = from; self.to = to
+        self.peakWidthsPerSecond = peakWidthsPerSecond; self.peakDegreesPerSecond = peakDegreesPerSecond
+        self.peakZoomRate = peakZoomRate; self.eased = eased; self.onAir = onAir; self.mode = mode
+        self.medianWidthsPerSecond = medianWidthsPerSecond; self.entryWidthsPerSecond = entryWidthsPerSecond
+        self.exitWidthsPerSecond = exitWidthsPerSecond; self.easeScore = easeScore
+        self.distanceWidths = distanceWidths; self.zoomDelta = zoomDelta
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case camera, start, end, from, to, peakWidthsPerSecond, peakDegreesPerSecond, peakZoomRate, eased, onAir, mode
+        case medianWidthsPerSecond, entryWidthsPerSecond, exitWidthsPerSecond, easeScore, distanceWidths, zoomDelta
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let from = try c.decode(PTZPosition.self, forKey: .from)
+        let to = try c.decode(PTZPosition.self, forKey: .to)
+        let peak = try c.decode(Double.self, forKey: .peakWidthsPerSecond)
+        let eased = try c.decode(Bool.self, forKey: .eased)
+        self.init(
+            camera: try c.decode(String.self, forKey: .camera),
+            start: try c.decode(Double.self, forKey: .start),
+            end: try c.decode(Double.self, forKey: .end),
+            from: from, to: to,
+            peakWidthsPerSecond: peak,
+            peakDegreesPerSecond: try c.decode(Double.self, forKey: .peakDegreesPerSecond),
+            peakZoomRate: try c.decode(Double.self, forKey: .peakZoomRate),
+            eased: eased,
+            onAir: try c.decodeIfPresent(Bool.self, forKey: .onAir),
+            mode: try c.decodeIfPresent(ServiceMode.self, forKey: .mode),
+            medianWidthsPerSecond: (try? c.decodeIfPresent(Double.self, forKey: .medianWidthsPerSecond)) ?? peak * 0.7,
+            entryWidthsPerSecond: (try? c.decodeIfPresent(Double.self, forKey: .entryWidthsPerSecond)) ?? peak * 0.5,
+            exitWidthsPerSecond: (try? c.decodeIfPresent(Double.self, forKey: .exitWidthsPerSecond)) ?? peak * 0.5,
+            easeScore: (try? c.decodeIfPresent(Double.self, forKey: .easeScore)) ?? (eased ? 0.85 : 0.35),
+            distanceWidths: (try? c.decodeIfPresent(Double.self, forKey: .distanceWidths)) ?? 0,
+            zoomDelta: (try? c.decodeIfPresent(Int.self, forKey: .zoomDelta)) ?? (to.zoom - from.zoom))
+    }
 }
 
 /// A stretch where a camera stayed on one framing.
@@ -126,6 +181,57 @@ public struct LearnResult: Codable, Equatable, Sendable {
     public var usage: [LearnUsage]
     public var holds: [CameraHold]
     public var moves: [CameraMove]
+    /// Where in the room the action tends to take place, per camera.
+    public var actionHotspots: [ActionHotspot]
+    /// Observed operating bounds & inferred stage area, keyed by camera key.
+    public var bounds: [String: CameraBounds]
+    /// Where each camera defaults back to (home base / off-air parking).
+    public var defaults: [DefaultPosition]
+    /// Speed and easing profiles per camera, including speeds at different points in the room.
+    public var motionProfiles: [String: CameraMotionProfile]
+    /// Switcher cadence, camera preferences, and transitions.
+    public var directorInsight: DirectorInsight?
+
+    public init(info: LearnSessionInfo, knowsOnAir: Bool, start: Double, end: Double, findings: [LearnFinding],
+                styles: [ShotStyle], moveStyles: [MoveStyle], framing: [FramingAdvice], worshipHold: Int?,
+                jobs: [JobSuggestion], usage: [LearnUsage], holds: [CameraHold], moves: [CameraMove],
+                actionHotspots: [ActionHotspot] = [], bounds: [String: CameraBounds] = [:],
+                defaults: [DefaultPosition] = [], motionProfiles: [String: CameraMotionProfile] = [:],
+                directorInsight: DirectorInsight? = nil) {
+        self.info = info; self.knowsOnAir = knowsOnAir; self.start = start; self.end = end
+        self.findings = findings; self.styles = styles; self.moveStyles = moveStyles; self.framing = framing
+        self.worshipHold = worshipHold; self.jobs = jobs; self.usage = usage; self.holds = holds; self.moves = moves
+        self.actionHotspots = actionHotspots; self.bounds = bounds; self.defaults = defaults
+        self.motionProfiles = motionProfiles; self.directorInsight = directorInsight
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case info, knowsOnAir, start, end, findings, styles, moveStyles, framing, worshipHold, jobs, usage, holds, moves
+        case actionHotspots, bounds, defaults, motionProfiles, directorInsight
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            info: try c.decode(LearnSessionInfo.self, forKey: .info),
+            knowsOnAir: try c.decode(Bool.self, forKey: .knowsOnAir),
+            start: try c.decode(Double.self, forKey: .start),
+            end: try c.decode(Double.self, forKey: .end),
+            findings: try c.decode([LearnFinding].self, forKey: .findings),
+            styles: try c.decode([ShotStyle].self, forKey: .styles),
+            moveStyles: try c.decode([MoveStyle].self, forKey: .moveStyles),
+            framing: try c.decode([FramingAdvice].self, forKey: .framing),
+            worshipHold: try c.decodeIfPresent(Int.self, forKey: .worshipHold),
+            jobs: try c.decode([JobSuggestion].self, forKey: .jobs),
+            usage: try c.decode([LearnUsage].self, forKey: .usage),
+            holds: try c.decode([CameraHold].self, forKey: .holds),
+            moves: try c.decode([CameraMove].self, forKey: .moves),
+            actionHotspots: (try? c.decodeIfPresent([ActionHotspot].self, forKey: .actionHotspots)) ?? [],
+            bounds: (try? c.decodeIfPresent([String: CameraBounds].self, forKey: .bounds)) ?? [:],
+            defaults: (try? c.decodeIfPresent([DefaultPosition].self, forKey: .defaults)) ?? [],
+            motionProfiles: (try? c.decodeIfPresent([String: CameraMotionProfile].self, forKey: .motionProfiles)) ?? [:],
+            directorInsight: try? c.decodeIfPresent(DirectorInsight.self, forKey: .directorInsight))
+    }
 
     public func cameraName(_ key: String) -> String { info.cameras.first { $0.key == key }?.name ?? key }
 }
@@ -158,12 +264,18 @@ public enum LearnAnalyzer {
         public init() {}
     }
 
-    public static func analyze(_ rec: LearnRecording, readings: [String: ShotReading], rules: Rules = Rules()) -> LearnResult {
+    public static func analyze(_ rec: LearnRecording, readings: [String: ShotReading],
+                               peopleReadings: [String: [LearnPerson]] = [:],
+                               rules: Rules = Rules()) -> LearnResult {
         let knows = rec.knowsOnAir
         var holds: [CameraHold] = []
         var moves: [CameraMove] = []
         var findings: [LearnFinding] = []
         var usage: [LearnUsage] = []
+        var actionHotspots: [ActionHotspot] = []
+        var bounds: [String: CameraBounds] = [:]
+        var defaults: [DefaultPosition] = []
+        var motionProfiles: [String: CameraMotionProfile] = [:]
         let byCamera = Dictionary(grouping: rec.samples, by: \.camera)
         let cuts = cutTimes(rec)
 
@@ -184,11 +296,14 @@ public enum LearnAnalyzer {
                 camHolds[i].reading = pick.1
                 camHolds[i].pictureTime = pick.0
             }
+            let camMoveFindings = judgeMoves(camMoves, rules: rules)
+            let camHoldFindings = judgeHolds(camHolds, camera: cam, readings: readings, pictureTimes: times, rec: rec, rules: rules)
+            let camCutFindings = judgeCuts(cuts[cam.key] ?? [], camera: cam.key, moves: camMoves, samples: samples, rec: rec, rules: rules)
+            let camFindings = camMoveFindings + camHoldFindings + camCutFindings
+
             holds += camHolds
             moves += camMoves
-            findings += judgeMoves(camMoves, rules: rules)
-            findings += judgeHolds(camHolds, camera: cam, readings: readings, pictureTimes: times, rec: rec, rules: rules)
-            findings += judgeCuts(cuts[cam.key] ?? [], camera: cam.key, moves: camMoves, samples: samples, rec: rec, rules: rules)
+            findings += camFindings
 
             // Usage per moment.
             let modes = Set(samples.map { rec.mode(at: $0.t, camera: cam.key) })
@@ -203,6 +318,28 @@ public enum LearnAnalyzer {
                                         timesTaken: (cuts[cam.key] ?? []).filter { rec.mode(at: $0) == m }.count,
                                         moves: camMoves.filter { $0.mode == m }.count))
             }
+
+            // Deep spatial, bounds, defaults, and speed-at-point profiling.
+            let sightings = LearnInsights.stageSightings(
+                for: cam, samples: samples, readings: readings, peopleReadings: peopleReadings,
+                pictureTimes: times, findings: camFindings, rec: rec)
+            actionHotspots += LearnInsights.actionHotspots(
+                for: cam, samples: samples, holds: camHolds, sightings: sightings, rec: rec)
+            if let b = LearnInsights.bounds(
+                for: cam, samples: samples, sightings: sightings, findings: camFindings, rec: rec) {
+                bounds[cam.key] = b
+            }
+            defaults += LearnInsights.defaultPositions(
+                for: cam, samples: samples, moves: camMoves, readings: readings,
+                pictureTimes: times, findings: camFindings, rec: rec)
+            let camGoodMoves = camMoves.filter { m in
+                (m.onAir != false && m.peakWidthsPerSecond <= rules.fastWidths && m.peakZoomRate <= rules.fastZoom && m.eased && m.seconds >= 1.0)
+                    || (m.onAir == false && m.peakWidthsPerSecond <= 2.5 && m.seconds >= 0.5)
+            }
+            if let mp = LearnInsights.motionProfile(
+                for: cam, goodMoves: camGoodMoves, allMoves: camMoves, samples: samples, rules: rules) {
+                motionProfiles[cam.key] = mp
+            }
         }
 
         // A shot is learned from unless its own framing was weak (a rushed move into or out of it
@@ -216,6 +353,7 @@ public enum LearnAnalyzer {
         let goodMoves = moves.filter { m in
             m.onAir != false && m.peakWidthsPerSecond <= rules.fastWidths && m.peakZoomRate <= rules.fastZoom && m.eased && m.seconds >= 1.5
         }
+        let directorInsight = LearnInsights.directorInsight(rec: rec, cuts: cuts, findings: findings, usage: usage)
         return LearnResult(
             info: rec.info, knowsOnAir: knows,
             start: rec.samples.first?.t ?? 0, end: rec.samples.last?.t ?? 0,
@@ -225,7 +363,9 @@ public enum LearnAnalyzer {
             worshipHold: worshipHold(rec, cuts: cuts, findings: findings),
             jobs: jobSuggestions(holds: holds, moves: moves, styles: styles, rec: rec),
             usage: usage.sorted { ($0.camera, $0.mode?.rawValue ?? "") < ($1.camera, $1.mode?.rawValue ?? "") },
-            holds: holds, moves: moves)
+            holds: holds, moves: moves,
+            actionHotspots: actionHotspots, bounds: bounds, defaults: defaults,
+            motionProfiles: motionProfiles, directorInsight: directorInsight)
     }
 
     public static func key(_ camera: String, _ t: Double) -> String { String(format: "%@@%.2f", camera, t) }
@@ -244,24 +384,40 @@ public enum LearnAnalyzer {
             let moving = steps.filter { Self.moving($0.a, $0.b) }
             guard let first = moving.first, let last = moving.last else { return }
             var speeds: [Double] = [], degs: [Double] = [], zooms: [Double] = []
+            var distanceWidths = 0.0
             for (a, b) in moving {
                 let dt = b.t - a.t
                 let across = lens.panUnitsAcross(zoom: a.zoom), down = lens.tiltUnitsDown(zoom: a.zoom)
                 let w = hypot(Double(b.pan - a.pan) / across, Double(b.tilt - a.tilt) / down * 9 / 16)
+                distanceWidths += w
                 speeds.append(w / dt)
                 degs.append(hypot(Double(b.pan - a.pan), Double(b.tilt - a.tilt)) / Visca.unitsPerDegree / dt)
                 zooms.append(abs(lens.zoomSlope * Double(b.zoom - a.zoom)) / dt)
             }
             let peak = speeds.max() ?? 0
+            let sortedSpeeds = speeds.sorted()
+            let medianSpeed = sortedSpeeds[sortedSpeeds.count / 2]
+            let edgeCount = max(1, speeds.count / 4)
+            let entrySpeed = speeds.prefix(edgeCount).reduce(0, +) / Double(edgeCount)
+            let exitSpeed = speeds.suffix(edgeCount).reduce(0, +) / Double(edgeCount)
             // Eased: the first and last steps are gentler than the fastest (or the move is short
             // and slow enough that it doesn't matter).
             let eased = peak < 0.06 || moving.count < 3
                 || (speeds.first! <= 0.75 * peak && speeds.last! <= 0.75 * peak)
+            let easeScore: Double
+            if peak < 0.06 || moving.count < 3 {
+                easeScore = 1.0
+            } else {
+                let edgeRatio = max(entrySpeed, exitSpeed) / max(peak, 1e-6)
+                easeScore = max(0, min(1, 1.25 - edgeRatio))
+            }
             let live = moving.compactMap(\.a.onAir)
             out.append(CameraMove(camera: camera, start: first.a.t, end: last.b.t, from: first.a.position, to: last.b.position,
                                   peakWidthsPerSecond: peak, peakDegreesPerSecond: degs.max() ?? 0, peakZoomRate: zooms.max() ?? 0,
                                   eased: eased, onAir: live.isEmpty ? nil : live.filter { $0 }.count * 2 >= live.count,
-                                  mode: rec.mode(at: first.a.t, camera: camera)))
+                                  mode: rec.mode(at: first.a.t, camera: camera),
+                                  medianWidthsPerSecond: medianSpeed, entryWidthsPerSecond: entrySpeed, exitWidthsPerSecond: exitSpeed,
+                                  easeScore: easeScore, distanceWidths: distanceWidths, zoomDelta: last.b.zoom - first.a.zoom))
         }
         var stillSince: Double?
         for (a, b) in zip(samples, samples.dropFirst()) {

@@ -32,10 +32,11 @@ extension AppModel {
             return .text("Learn mode is off; Spotter is reading the pictures and writing the report (a minute or two). Then use get_learn_report. Spotter is running the cameras again.")
         case "quiet_on": setQuietLearning(true); return .text("Spotter will also learn quietly whenever a camera is run by hand.")
         case "quiet_off": setQuietLearning(false); return .text("Quiet learning is off.")
-        case "adopt_on": setAdoptLearned(true); return .text("Spotter will change framing and worship timing by itself from what it learns (each change can be undone).")
+        case "adopt_on": setAdoptLearned(true); return .text("Spotter will adapt framing, timing, stage bounds, default home shots, movement speeds, and auto-switching by itself from what it learns (each change can be undone).")
         case "adopt_off": setAdoptLearned(false); return .text("Spotter will only report what it learns, without changing settings.")
+        case "clear_memory": clearLearnedMemory(); return .text("Forgot cumulative learned bounds, movement speeds, and auto-switching preferences.")
         case "status": return .text(learnLine)
-        default: throw EditProblem("action must be start, stop, quiet_on, quiet_off, adopt_on, adopt_off or status.")
+        default: throw EditProblem("action must be start, stop, quiet_on, quiet_off, adopt_on, adopt_off, clear_memory or status.")
         }
     }
 
@@ -66,7 +67,7 @@ extension AppModel {
             cams = cams.filter { $0.key == c.id.uuidString }
         }
         let out: [[String: Any]] = cams.map { cam in
-            [
+            var entry: [String: Any] = [
                 "camera": cam.name,
                 "shot_styles": o.result.styles.filter { $0.camera == cam.key }.map { st in
                     ["id": st.id, "name": o.name(of: st), "framing": st.reading.summary,
@@ -76,7 +77,27 @@ extension AppModel {
                 "move_styles": o.result.moveStyles.filter { $0.camera == cam.key }.map { m in
                     ["id": m.id, "name": m.name, "seconds": Int(m.seconds), "times_used": m.count] as [String: Any]
                 },
+                "action_hotspots": o.result.actionHotspots.filter { $0.camera == cam.key }.map { h in
+                    ["pan": h.pan, "tilt": h.tilt, "pan_span": h.panSpan, "roam_body_heights": h.roamBodyHeights,
+                     "seconds": Int(h.seconds.rounded()), "modes": h.modes.map(\.rawValue)] as [String: Any]
+                },
             ]
+            if let b = o.result.bounds[cam.key] {
+                entry["bounds"] = ["pan": [b.workingPanMin, b.workingPanMax], "tilt": [b.workingTiltMin, b.workingTiltMax],
+                                   "zoom": [b.workingZoomMin, b.workingZoomMax], "has_inferred_stage": b.inferredStage != nil] as [String: Any]
+            }
+            if let def = o.result.defaults.first(where: { $0.camera == cam.key && $0.mode == nil }) {
+                entry["default_return"] = ["pan": def.position.pan, "tilt": def.position.tilt, "zoom": def.position.zoom,
+                                           "visits": def.visits, "confidence": def.confidence] as [String: Any]
+            }
+            if let mp = o.result.motionProfiles[cam.key] {
+                entry["motion_profile"] = [
+                    "on_air_widths_per_sec": mp.onAir?.medianWidthsPerSecond as Any,
+                    "off_air_widths_per_sec": mp.offAir?.medianWidthsPerSecond as Any,
+                    "speed_points": mp.atPoints.map { ["pan": $0.pan, "tilt": $0.tilt, "widths_per_sec": $0.medianWidthsPerSecond, "moves": $0.moveCount] as [String: Any] },
+                ] as [String: Any]
+            }
+            return entry
         }
         return .json(["session": learnDate(s), "cameras": out])
     }

@@ -310,6 +310,10 @@ public struct CameraConfig: Codable, Identifiable, Hashable, Sendable {
     public var idleShotID: UUID?
     /// Saved color and brightness, by name.
     public var looks: [SavedLook] = []
+    /// Safe pan/tilt/zoom operating bounds learned from operators.
+    public var operatingBounds: CameraBoundsConfig?
+    /// Learned speed, smoothness, speed zones, and main action spot.
+    public var learnedMotion: LearnedMotionConfig?
 
     public init(id: UUID = UUID(), name: String, kind: CameraKind = .network, host: String = "",
                 viscaPort: Int = Int(ViscaIP.defaultPort), framing: ViscaFraming = .sonyHeader, streamURL: String = "",
@@ -519,6 +523,8 @@ public struct SpotterSettings: Codable, Equatable, Sendable {
     /// Cameras connected with a factory password still in place (Spotter's own note, shown so the
     /// church can change it). Keyed by camera id.
     public var factoryPasswordCameras: Set<String> = []
+    /// Switcher preferences and per-mode cadence learned from operators.
+    public var directorPreferences: LearnedDirectorConfig?
 
     public init(cameras: [CameraConfig], jobs: [String: [String: CameraJob]] = [:],
                 switcher: SwitcherConfig = SwitcherConfig(), mode: ServiceMode = .manual) {
@@ -611,6 +617,7 @@ extension CameraConfig {
         case id, name, kind, host, viscaPort, framing, streamURL, username, switcherInput
         case maxPanSpeed, maxTiltSpeed, invertPan, invertTilt, shots, moves, stageZone
         case framingVerticalOffset, framingSizeOffset, lens, idleShotID, make, looks
+        case operatingBounds, learnedMotion
     }
 
     public init(from decoder: Decoder) throws {
@@ -638,6 +645,8 @@ extension CameraConfig {
         idleShotID = try? c.decodeIfPresent(UUID.self, forKey: .idleShotID)
         make = (try? c.decodeIfPresent(CameraMake.self, forKey: .make)) ?? .marshall
         looks = (try? c.decodeIfPresent([SavedLook].self, forKey: .looks)) ?? []
+        operatingBounds = try? c.decodeIfPresent(CameraBoundsConfig.self, forKey: .operatingBounds)
+        learnedMotion = try? c.decodeIfPresent(LearnedMotionConfig.self, forKey: .learnedMotion)
     }
 }
 
@@ -713,7 +722,7 @@ extension RemoteControlConfig {
 extension SpotterSettings {
     enum CodingKeys: String, CodingKey {
         case cameras, jobs, switcher, mode, recoveryShots, cues, worshipHoldSeconds, proPresenterAddress, cueSync, remoteControl
-        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras, recording
+        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras, recording, directorPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -736,6 +745,7 @@ extension SpotterSettings {
         discovery = (try? c.decodeIfPresent(DiscoveryConfig.self, forKey: .discovery)) ?? DiscoveryConfig()
         recording = (try? c.decodeIfPresent(RecordingConfig.self, forKey: .recording)) ?? RecordingConfig()
         factoryPasswordCameras = (try? c.decodeIfPresent(Set<String>.self, forKey: .factoryPasswordCameras)) ?? []
+        directorPreferences = try? c.decodeIfPresent(LearnedDirectorConfig.self, forKey: .directorPreferences)
     }
 }
 

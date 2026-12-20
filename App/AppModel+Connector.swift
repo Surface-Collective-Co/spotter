@@ -395,6 +395,22 @@ extension AppModel {
         } else {
             out["stage_area"] = "none (anyone in the picture can be followed)"
         }
+        if let b = c.operatingBounds {
+            out["operating_bounds"] = [
+                "pan_degrees": [Int((Double(b.panMin) / Visca.unitsPerDegree).rounded()), Int((Double(b.panMax) / Visca.unitsPerDegree).rounded())],
+                "tilt_degrees": [Int((Double(b.tiltMin) / Visca.unitsPerDegree).rounded()), Int((Double(b.tiltMax) / Visca.unitsPerDegree).rounded())],
+                "zoom_percent": [Int((Double(b.zoomMin) / Double(Visca.zoomMax) * 100).rounded()), Int((Double(b.zoomMax) / Double(Visca.zoomMax) * 100).rounded())],
+            ] as [String: Any]
+        }
+        if let m = c.learnedMotion {
+            out["learned_motion"] = [
+                "on_air_max_speed": m.onAirMaxSpeed,
+                "off_air_max_speed": m.relaxedMaxSpeed,
+                "glide_speed": m.glideSpeed,
+                "speed_zones": m.speedZones.count,
+                "has_action_spot": m.actionPan != nil,
+            ] as [String: Any]
+        }
         return out
     }
 
@@ -452,6 +468,9 @@ extension AppModel {
             "claude_spent_this_month_dollars": (settings.ai.spent() * 100).rounded() / 100,
             "remote_control_on": settings.remoteControl.enabled,
             "remote_control_port": settings.remoteControl.port,
+            "learned_switching": settings.directorPreferences.map {
+                ["cameras_weighted": $0.cameraWeights.count, "transitions": $0.transitionWeights.count, "mode_holds": $0.modeHoldSeconds] as [String: Any]
+            } ?? "none",
         ]
     }
 

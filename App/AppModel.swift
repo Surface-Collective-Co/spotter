@@ -168,6 +168,7 @@ final class AppModel {
     var claudeReady = ClaudeKey.credential() != nil
     @ObservationIgnored var roomTask: Task<Void, Never>?
     @ObservationIgnored lazy var roomLog = RoomLog(settingsURL: store.url)
+    @ObservationIgnored lazy var learnedStore = LearnedStore(settingsURL: store.url)
     @ObservationIgnored lazy var programLog = ProgramLog(settingsURL: store.url)
     @ObservationIgnored let roomPictures: FramePictures = {
         let p = FramePictures()
@@ -375,6 +376,31 @@ final class AppModel {
                                           hasTarget: snap.status.targetID != nil, job: job, privacySafe: privacy == nil)
         }
         autoDirector.holdSeconds = Double(min(90, max(5, settings.worshipHoldSeconds)))
+        var inputWeights: [Int: Double] = [:]
+        var transWeights: [Int: [Int: Double]] = [:]
+        var modeHolds: [ServiceMode: Int] = [:]
+        if let prefs = settings.directorPreferences {
+            let inputByID = Dictionary(uniqueKeysWithValues: settings.cameras.compactMap { c in
+                c.switcherInput.map { (c.id.uuidString, $0) }
+            })
+            for (camID, w) in prefs.cameraWeights {
+                if let input = inputByID[camID] { inputWeights[input] = w }
+            }
+            for (fromID, tos) in prefs.transitionWeights {
+                guard let fromIn = inputByID[fromID] else { continue }
+                var row: [Int: Double] = [:]
+                for (toID, w) in tos {
+                    if let toIn = inputByID[toID] { row[toIn] = w }
+                }
+                if !row.isEmpty { transWeights[fromIn] = row }
+            }
+            for (raw, secs) in prefs.modeHoldSeconds {
+                if let m = ServiceMode(rawValue: raw) { modeHolds[m] = secs }
+            }
+        }
+        autoDirector.learnedWeights = inputWeights
+        autoDirector.transitionWeights = transWeights
+        autoDirector.modeHoldSeconds = modeHolds
         let canAutoTake = autoArmed && settings.switcher.autoSwitchModes.contains(settings.mode) && !rehearsal && !recoveryNeeded && tallyIsReceiving
             && !isLearningService && programCameraCount == 1 && !isSendingSwitcherCommand && link != nil
         let decision = autoDirector.step(now: ProcessInfo.processInfo.systemUptime, mode: settings.mode,
@@ -450,6 +476,7 @@ final class AppModel {
             if rehearsal && camera.kind == .network { job = .stayPut }
             // Learn mode: the operators run every camera; Spotter only watches.
             if learnSession?.kind == .service { job = .stayPut }
+            operators[camera.id]?.setServiceMode(mode)
             operators[camera.id]?.setFollowFraming(settings.framing(for: mode, camera: camera.id))
             operators[camera.id]?.setJob(job)
         }

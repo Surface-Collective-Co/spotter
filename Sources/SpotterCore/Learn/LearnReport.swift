@@ -6,6 +6,11 @@ public struct LearnedChange: Codable, Equatable, Identifiable, Sendable {
         case followFraming(camera: String, mode: ServiceMode, beforeSize: ShotSize, beforeFraming: FollowFraming,
                            afterSize: ShotSize, afterFraming: FollowFraming)
         case worshipHold(before: Int, after: Int)
+        case stageZone(camera: String, before: StageZone?, after: StageZone)
+        case idleShot(camera: String, shotID: UUID, shotName: String, createdShot: SavedShot?, before: UUID?, after: UUID)
+        case operatingBounds(camera: String, before: CameraBoundsConfig?, after: CameraBoundsConfig)
+        case motionTuning(camera: String, before: LearnedMotionConfig?, after: LearnedMotionConfig)
+        case directorPreferences(before: LearnedDirectorConfig?, after: LearnedDirectorConfig)
     }
     public var id: UUID
     public var what: What
@@ -114,6 +119,60 @@ public struct LearnReport: Codable, Equatable, Sendable {
             if let h = r.worshipHold { d.append("Worship shots typically stayed up \(h) seconds.") }
         }
 
+        if !r.actionHotspots.isEmpty || !r.bounds.isEmpty || !r.defaults.isEmpty {
+            d.append("")
+            d.append("ROOM, BOUNDS & DEFAULTS")
+            for cam in r.info.cameras {
+                var lines: [String] = []
+                let camSpots = r.actionHotspots.filter { $0.camera == cam.key }
+                if let top = camSpots.first {
+                    let spanDeg = Int((Double(top.panSpan) / Visca.unitsPerDegree).rounded())
+                    let roamNote = top.roamBodyHeights >= 2.0 ? ", speaker roams ~\(String(format: "%.1f", top.roamBodyHeights)) body heights" : ""
+                    lines.append("main action around \(deg(top.pan)) pan (span ~\(spanDeg)°\(roamNote))")
+                }
+                if let b = r.bounds[cam.key] {
+                    lines.append("working bounds pan \(deg(b.workingPanMin))…\(deg(b.workingPanMax)), tilt \(deg(b.workingTiltMin))…\(deg(b.workingTiltMax)), zoom \(Int(Double(b.workingZoomMin) / Double(Visca.zoomMax) * 100))…\(Int(Double(b.workingZoomMax) / Double(Visca.zoomMax) * 100))%")
+                    if let st = b.inferredStage {
+                        lines.append("inferred stage \(deg(min(st.panLeft, st.panRight)))…\(deg(max(st.panLeft, st.panRight)))")
+                    }
+                }
+                if let def = r.defaults.first(where: { $0.camera == cam.key && $0.mode == nil }) {
+                    let shotText = def.reading.map { " (\($0.summary.lowercased()))" } ?? ""
+                    lines.append("defaults back to \(deg(def.position.pan)) pan\(shotText) (\(def.visits)×, \(Int((def.seconds / 60).rounded())) min)")
+                }
+                if !lines.isEmpty {
+                    d.append("\(cam.name): " + lines.joined(separator: "; ") + ".")
+                }
+            }
+        }
+
+        if !r.motionProfiles.isEmpty {
+            d.append("")
+            d.append("MOVEMENT & SPEED PROFILE")
+            for cam in r.info.cameras {
+                guard let mp = r.motionProfiles[cam.key] else { continue }
+                var parts: [String] = []
+                if let on = mp.onAir {
+                    parts.append(String(format: "on air ~%.2f widths/s (ease %.0f%%)", on.medianWidthsPerSecond, on.meanEaseScore * 100))
+                }
+                if let off = mp.offAir {
+                    parts.append(String(format: "off air ~%.2f widths/s", off.medianWidthsPerSecond))
+                }
+                if let n = mp.nudges, let rep = mp.repositions {
+                    parts.append(String(format: "nudges %.2f vs wider pans %.2f widths/s", n.medianWidthsPerSecond, rep.medianWidthsPerSecond))
+                }
+                if mp.atPoints.count >= 2 {
+                    let pts = mp.atPoints.prefix(3).map { p in
+                        String(format: "%@: %.2f widths/s", deg(p.pan), p.medianWidthsPerSecond)
+                    }.joined(separator: ", ")
+                    parts.append("by spot (\(pts))")
+                }
+                if !parts.isEmpty {
+                    d.append("\(cam.name): " + parts.joined(separator: "; ") + ".")
+                }
+            }
+        }
+
         // MARK: Coaching
         var c: [String] = ["Thank you for running cameras today. Here's what Spotter noticed.", "", "Keep doing this:"]
         var strengths: [String] = []
@@ -145,7 +204,30 @@ public struct LearnReport: Codable, Equatable, Sendable {
             return "\(name(camera)) in \(mode.title.lowercased()): " + parts.joined(separator: ", ") + "."
         case let .worshipHold(before, after):
             return "Worship shots now stay up \(after) seconds before Spotter suggests another (was \(before))."
+        case let .stageZone(camera, _, after):
+            if let p = after.pinned {
+                return "\(name(camera)): learned the stage bounds (\(deg(min(p.panLeft, p.panRight))) to \(deg(max(p.panLeft, p.panRight))) pan)."
+            }
+            return "\(name(camera)): learned the stage area."
+        case let .idleShot(camera, _, shotName, createdShot, _, _):
+            return "\(name(camera)): goes to “\(shotName)” when nobody is on the stage" + (createdShot != nil ? " (saved from where operators default back to)." : ".")
+        case let .operatingBounds(camera, before, after):
+            return "\(name(camera)): " + (before == nil ? "learned safe pan/tilt/zoom bounds" : "updated safe pan/tilt/zoom bounds")
+                + " (pan \(deg(after.panMin))…\(deg(after.panMax)), zoom \(Int(Double(after.zoomMin) / Double(Visca.zoomMax) * 100))…\(Int(Double(after.zoomMax) / Double(Visca.zoomMax) * 100))%)."
+        case let .motionTuning(camera, before, after):
+            return String(format: "%@: %@ movement speeds from watching (on air %.2f, off air %.2f, glide %.2f%@).",
+                          name(camera), before == nil ? "tuned" : "updated",
+                          after.onAirMaxSpeed, after.relaxedMaxSpeed, after.glideSpeed,
+                          after.speedZones.isEmpty ? "" : ", \(after.speedZones.count) room speed zone\(after.speedZones.count == 1 ? "" : "s")")
+        case let .directorPreferences(before, after):
+            let cams = after.cameraWeights.count
+            return "Auto-switching \(before == nil ? "learned" : "updated") preferences across \(cams) camera\(cams == 1 ? "" : "s")."
         }
+    }
+
+    private static func deg(_ units: Int) -> String {
+        let d = Double(units) / Visca.unitsPerDegree
+        return String(format: "%+.0f°", d)
     }
 
     static func coachingTip(_ kind: LearnFinding.Kind, fallback: String) -> String {

@@ -8,6 +8,7 @@ struct LearnView: View {
     @State private var selected: URL?
     @State private var version = 0
     @State private var problem: String?
+    @State private var confirmingForget = false
 
     var body: some View {
         Form {
@@ -25,6 +26,8 @@ struct LearnView: View {
                 Text("With the switch on, Spotter keeps its hands off every camera and the switcher, and watches how the operators run them. When it's turned off (or after 4 hours) Spotter writes a report, learns from the good choices only, and shows the shots they kept coming back to. Pictures stay on this Mac.")
             }
 
+            activeLearnedSection
+
             if model.learnSessions.isEmpty {
                 Section { Text("No sessions yet. Turn on the switch before a service.").foregroundStyle(Palette.muted) }
             } else {
@@ -38,6 +41,7 @@ struct LearnView: View {
                 if let s = current {
                     if let outcome = s.outcome {
                         reportSection(outcome)
+                        insightsSection(outcome)
                         changesSection(outcome, folder: s.folder)
                         jobsSection(outcome)
                         stylesSection(outcome, folder: s.folder)
@@ -52,6 +56,12 @@ struct LearnView: View {
         .alert("Couldn't do that", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
+        .confirmationDialog("Forget learned bounds, speeds, and switching preferences?", isPresented: $confirmingForget) {
+            Button("Forget learned settings", role: .destructive) { model.clearLearnedMemory() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Saved shots, moves, and past session reports stay as they are.")
+        }
     }
 
     private var current: LearnSessionSummary? {
@@ -64,6 +74,39 @@ struct LearnView: View {
     }
 
     // MARK: Report
+
+    @ViewBuilder private var activeLearnedSection: some View {
+        let learnedCams = model.settings.cameras.filter { $0.operatingBounds != nil || $0.learnedMotion != nil }
+        let hasDir = model.settings.directorPreferences != nil
+        if !learnedCams.isEmpty || hasDir {
+            Section {
+                ForEach(learnedCams) { cam in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(cam.name).font(.headline)
+                        if let b = cam.operatingBounds {
+                            Text("Safe bounds: pan \(deg(b.panMin))…\(deg(b.panMax)), tilt \(deg(b.tiltMin))…\(deg(b.tiltMax)), zoom \(pct(b.zoomMin))…\(pct(b.zoomMax))")
+                                .font(.callout).foregroundStyle(Palette.muted)
+                        }
+                        if let m = cam.learnedMotion {
+                            Text(String(format: "Speeds: on air %.2f, off air %.2f, glide %.2f%@",
+                                        m.onAirMaxSpeed, m.relaxedMaxSpeed, m.glideSpeed,
+                                        m.speedZones.isEmpty ? "" : " · \(m.speedZones.count) room speed zone\(m.speedZones.count == 1 ? "" : "s")"))
+                                .font(.callout).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                if let dir = model.settings.directorPreferences {
+                    Text("Auto-switching prefers \(dir.cameraWeights.count) camera\(dir.cameraWeights.count == 1 ? "" : "s") from past services.")
+                        .font(.callout).foregroundStyle(Palette.muted)
+                }
+                HStack {
+                    Spacer()
+                    Button("Forget learned settings", role: .destructive) { confirmingForget = true }
+                }
+            } header: { Text("What Spotter uses now") }
+        }
+    }
 
     @ViewBuilder private func reportSection(_ o: LearnOutcome) -> some View {
         Section {
@@ -102,9 +145,69 @@ struct LearnView: View {
                     }
                 }
             } header: { Text("What Spotter changed") } footer: {
-                Text("Spotter only changes framing and timing for cameras already set to follow. Undo puts the old setting back, unless someone changed it since.")
+                Text("Spotter adapts framing, worship timing, stage bounds, default return shots, movement speeds, and auto-switching from what it learns. Undo puts the old setting back, unless someone changed it since.")
             }
         }
+    }
+
+    @ViewBuilder private func insightsSection(_ o: LearnOutcome) -> some View {
+        let r = o.result
+        if !r.actionHotspots.isEmpty || !r.bounds.isEmpty || !r.defaults.isEmpty || !r.motionProfiles.isEmpty {
+            Section {
+                ForEach(r.info.cameras, id: \.key) { cam in
+                    let hotspots = r.actionHotspots.filter { $0.camera == cam.key }
+                    let bounds = r.bounds[cam.key]
+                    let def = r.defaults.first { $0.camera == cam.key && $0.mode == nil }
+                    let mp = r.motionProfiles[cam.key]
+                    if !hotspots.isEmpty || bounds != nil || def != nil || mp != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(cam.name).font(.headline)
+                            if let top = hotspots.first {
+                                Text("Action area: centred near \(deg(top.pan)) pan (span ~\(degSpan(top.panSpan)))"
+                                     + (top.roamBodyHeights >= 2 ? " · speaker roams ~\(String(format: "%.1f", top.roamBodyHeights)) body heights" : ""))
+                                    .font(.callout)
+                            }
+                            if let b = bounds {
+                                Text("Bounds: pan \(deg(b.workingPanMin))…\(deg(b.workingPanMax)), tilt \(deg(b.workingTiltMin))…\(deg(b.workingTiltMax)), zoom \(pct(b.workingZoomMin))…\(pct(b.workingZoomMax))"
+                                     + (b.inferredStage.map { " · stage \(deg(min($0.panLeft, $0.panRight)))…\(deg(max($0.panLeft, $0.panRight)))" } ?? ""))
+                                    .font(.callout)
+                                    .foregroundStyle(Palette.muted)
+                            }
+                            if let def {
+                                Text("Defaults back to: \(deg(def.position.pan)) pan, \(pct(def.position.zoom)) zoom"
+                                     + (def.reading.map { " (\($0.summary.lowercased()))" } ?? "")
+                                     + " · \(def.visits)×")
+                                    .font(.callout)
+                                    .foregroundStyle(Palette.muted)
+                            }
+                            if let mp {
+                                Text(speedSummary(mp))
+                                    .font(.callout)
+                                    .foregroundStyle(Palette.muted)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            } header: { Text("Room, bounds & speeds") } footer: {
+                Text("Spotter remembers action zones, bounds, default return spots, and movement speeds across sessions so its automations fit your room and operators.")
+            }
+        }
+    }
+
+    private func deg(_ units: Int) -> String { String(format: "%+.0f°", Double(units) / Visca.unitsPerDegree) }
+    private func degSpan(_ units: Int) -> String { "\(Int((Double(units) / Visca.unitsPerDegree).rounded()))°" }
+    private func pct(_ zoom: Int) -> String { "\(Int((Double(zoom) / Double(Visca.zoomMax) * 100).rounded()))%" }
+
+    private func speedSummary(_ mp: CameraMotionProfile) -> String {
+        var parts: [String] = []
+        if let on = mp.onAir { parts.append(String(format: "on air %.2f widths/s", on.medianWidthsPerSecond)) }
+        if let off = mp.offAir { parts.append(String(format: "off air %.2f widths/s", off.medianWidthsPerSecond)) }
+        if mp.atPoints.count >= 2 {
+            let pts = mp.atPoints.prefix(3).map { String(format: "%@: %.2f", deg($0.pan), $0.medianWidthsPerSecond) }.joined(separator: ", ")
+            parts.append("at points (\(pts))")
+        }
+        return "Speeds: " + (parts.isEmpty ? "steady" : parts.joined(separator: " · "))
     }
 
     @ViewBuilder private func jobsSection(_ o: LearnOutcome) -> some View {

@@ -112,8 +112,28 @@ public enum ShotReader {
     /// Reads a JPEG. `detector` should find poses on every picture (`PersonDetector(poseEvery: 1)`).
     public static func read(jpeg: Data, detector: PersonDetector, stage: StageZone? = nil, cameraAt: PTZPosition? = nil,
                             lens: LensCalibration = .marshallGuess) -> ShotReading? {
+        inspect(jpeg: jpeg, detector: detector, stage: stage, cameraAt: cameraAt, lens: lens)?.reading
+    }
+
+    /// Reads both the overall shot framing and the individual people in `found` (skipping front-row backs).
+    public static func inspect(_ found: [Detection], stage: StageZone? = nil, cameraAt: PTZPosition? = nil,
+                               lens: LensCalibration = .marshallGuess) -> (reading: ShotReading, people: [LearnPerson]) {
+        let reading = read(found, stage: stage, cameraAt: cameraAt, lens: lens)
+        var people: [LearnPerson] = []
+        for d in found {
+            if d.box.maxY > 0.97 && d.box.minY > 0.5 { continue }
+            guard let body = BodyMeasure.measure(box: d.box, pose: d.pose), body.torso > 0.01 else { continue }
+            people.append(LearnPerson(x: d.box.midX, y: d.box.midY, bottom: d.box.maxY, height: d.box.height,
+                                      torso: body.torso, facing: body.facing))
+        }
+        return (reading, people)
+    }
+
+    /// Reads both shot framing and detected people from a JPEG.
+    public static func inspect(jpeg: Data, detector: PersonDetector, stage: StageZone? = nil, cameraAt: PTZPosition? = nil,
+                               lens: LensCalibration = .marshallGuess) -> (reading: ShotReading, people: [LearnPerson])? {
         guard let src = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-        return read(detector.detect(in: image), stage: stage, cameraAt: cameraAt, lens: lens)
+        return inspect(detector.detect(in: image), stage: stage, cameraAt: cameraAt, lens: lens)
     }
 }

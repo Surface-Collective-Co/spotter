@@ -43,6 +43,12 @@ public struct AutoDirector: Sendable {
 
     /// How long a camera stays on air before an automatic switch.
     public var holdSeconds: Double = 16.0
+    /// Learned bonus weights per switcher input (0...12), reflecting which cameras operators favor.
+    public var learnedWeights: [Int: Double] = [:]
+    /// Learned transition bonuses (from input -> to input -> 0...8).
+    public var transitionWeights: [Int: [Int: Double]] = [:]
+    /// Learned hold durations per service mode (5...90 s).
+    public var modeHoldSeconds: [ServiceMode: Int] = [:]
     private var stableInput: Int?
     private var stableSince = 0.0
     private var currentLiveInput: Int?
@@ -98,15 +104,16 @@ public struct AutoDirector: Sendable {
         guard autoTakeEnabled, autoTakeModes.contains(mode), suggested != nil, live != nil, let since = liveSince else {
             return decision
         }
+        let targetHold = Double(min(90, max(5, modeHoldSeconds[mode] ?? Int(holdSeconds.rounded()))))
         let elapsed = now - since
         let sinceLastTake = now - lastAutoTakeAt
-        if elapsed >= holdSeconds && sinceLastTake >= holdSeconds && stable >= 2 {
+        if elapsed >= targetHold && sinceLastTake >= targetHold && stable >= 2 {
             lastAutoTakeAt = now
             decision.shouldAutoTake = true
             decision.secondsUntilAutoTake = 0
             return decision
         }
-        decision.secondsUntilAutoTake = max(1, Int(max(2 - stable, holdSeconds - min(elapsed, sinceLastTake)).rounded(.up)))
+        decision.secondsUntilAutoTake = max(1, Int(max(2 - stable, targetHold - min(elapsed, sinceLastTake)).rounded(.up)))
         return decision
     }
 
@@ -121,6 +128,10 @@ public struct AutoDirector: Sendable {
         case .stayPut: s += 10
         }
         if c.input != previousLiveInput { s += 5 }
+        s += Int(max(0, min(12, learnedWeights[c.input] ?? 0)).rounded())
+        if let live = currentLiveInput, let bonus = transitionWeights[live]?[c.input] {
+            s += Int(max(0, min(8, bonus)).rounded())
+        }
         return s
     }
 }
