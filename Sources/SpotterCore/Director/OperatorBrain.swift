@@ -119,6 +119,12 @@ public struct OperatorBrain: Sendable {
         public var followFraming: FollowFraming
         public var framingVerticalOffset: Double
         public var framingSizeOffset: Double
+        /// Safe pan/tilt/zoom bounds learned from operators (nil = unbounded).
+        public var operatingBounds: CameraBoundsConfig?
+        /// Speeds, smoothness, speed zones, and main action spot learned from operators.
+        public var learnedMotion: LearnedMotionConfig?
+        /// Current service moment (used for learned per-mode speed tuning).
+        public var serviceMode: ServiceMode?
 
         public init(now: Double, dt: Double, job: CameraJob, onAir: Bool, tracks: [Track], fieldOfView: Double,
                     shots: [UUID: SavedShot] = [:], moves: [UUID: SavedMove] = [:], manualHold: Bool = false, paused: Bool = false,
@@ -126,7 +132,9 @@ public struct OperatorBrain: Sendable {
                     aim: (stageX: Double, at: Double)? = nil, videoIsFresh: Bool = true,
                     position: (value: PTZPosition, at: Double)? = nil, stageZone: StageZone? = nil,
                     lens: LensCalibration = .marshallGuess, idleShotID: UUID? = nil, followFraming: FollowFraming = FollowFraming(),
-                    framingVerticalOffset: Double = 0, framingSizeOffset: Double = 0) {
+                    framingVerticalOffset: Double = 0, framingSizeOffset: Double = 0,
+                    operatingBounds: CameraBoundsConfig? = nil, learnedMotion: LearnedMotionConfig? = nil,
+                    serviceMode: ServiceMode? = nil) {
             self.now = now; self.dt = dt; self.job = job; self.onAir = onAir; self.tracks = tracks
             self.fieldOfView = fieldOfView; self.shots = shots; self.moves = moves; self.manualHold = manualHold; self.paused = paused
             self.aim = aim
@@ -139,6 +147,9 @@ public struct OperatorBrain: Sendable {
             self.followFraming = followFraming
             self.framingVerticalOffset = framingVerticalOffset
             self.framingSizeOffset = framingSizeOffset
+            self.operatingBounds = operatingBounds
+            self.learnedMotion = learnedMotion
+            self.serviceMode = serviceMode
         }
     }
 
@@ -220,13 +231,64 @@ public struct OperatorBrain: Sendable {
 
     // MARK: Follow
 
+    private func effectiveStyle(_ i: Inputs) -> FramingStyle {
+        var style: FramingStyle = i.onAir ? .onAir : .relaxed
+        guard let m = i.learnedMotion else { return style }
+        let scale = i.position.map { m.speedScale(atPan: $0.value.pan, mode: i.serviceMode) }
+            ?? (i.serviceMode.flatMap { m.modeSpeedScales[$0.rawValue] } ?? 1.0)
+        if i.onAir {
+            style.maxSpeed = max(0.15, min(0.52, m.onAirMaxSpeed * scale))
+            style.acceleration = m.onAirAcceleration
+            style.smoothness = m.onAirSmoothness
+            style.zoomSpeed = m.onAirZoomSpeed
+        } else {
+            style.maxSpeed = max(0.30, min(0.95, m.relaxedMaxSpeed * scale))
+            style.acceleration = m.relaxedAcceleration
+            style.smoothness = m.relaxedSmoothness
+        }
+        if let panStart = m.panStart {
+            style.panStart = i.onAir ? max(style.panStart, panStart) : panStart
+        }
+        return style
+    }
+
+    private func effectiveGlideSpeed(_ i: Inputs) -> Double {
+        i.learnedMotion?.glideSpeed ?? glideSpeed
+    }
+
+    /// Prevents automatic follow/search from driving past the camera's learned operating bounds.
+    /// Manual target taps (`lockedTargetID != nil`) still follow the chosen person anywhere.
+    private func clampedToBounds(_ cmd: MoveCommand, _ i: Inputs) -> MoveCommand {
+        guard lockedTargetID == nil, let b = i.operatingBounds, let pos = i.position?.value else { return cmd }
+        var out = cmd
+        let panDir = out.pan * Double(i.lens.panSign)
+        if panDir < 0 {
+            if pos.pan <= b.panMin { out.pan = 0 }
+            else if pos.pan - b.panMin < 240 { out.pan *= Double(pos.pan - b.panMin) / 240.0 }
+        } else if panDir > 0 {
+            if pos.pan >= b.panMax { out.pan = 0 }
+            else if b.panMax - pos.pan < 240 { out.pan *= Double(b.panMax - pos.pan) / 240.0 }
+        }
+        let tiltDir = out.tilt * Double(i.lens.tiltSign)
+        if tiltDir < 0 {
+            if pos.tilt <= b.tiltMin { out.tilt = 0 }
+            else if pos.tilt - b.tiltMin < 160 { out.tilt *= Double(pos.tilt - b.tiltMin) / 160.0 }
+        } else if tiltDir > 0 {
+            if pos.tilt >= b.tiltMax { out.tilt = 0 }
+            else if b.tiltMax - pos.tilt < 160 { out.tilt *= Double(b.tiltMax - pos.tilt) / 160.0 }
+        }
+        if out.zoom < 0 && pos.zoom <= b.zoomMin { out.zoom = 0 }
+        if out.zoom > 0 && pos.zoom >= b.zoomMax { out.zoom = 0 }
+        return out
+    }
+
     private mutating func follow(_ size: ShotSize, _ i: Inputs) -> (OperatorAction, OperatorStatus) {
         guard i.videoIsFresh else {
             lostSince = nil
             searchStarted = nil
             return (stopIfMoving(), OperatorStatus("Waiting for fresh video. Holding still.", .waiting))
         }
-        let style: FramingStyle = i.onAir ? .onAir : .relaxed
+        let style = effectiveStyle(i)
         useLooks(i)
         if let target = chooseTarget(i) {
             lostSince = nil
@@ -236,10 +298,11 @@ public struct OperatorBrain: Sendable {
             let shot = size.wider(by: widening.sizes)
             framing.size = shot
             framing.choices = i.followFraming
-            let cmd = framing.update(subject: FramingSubject(box: target.predicted(at: i.now), body: target.body),
+            var cmd = framing.update(subject: FramingSubject(box: target.predicted(at: i.now), body: target.body),
                                      velocity: target.velocity,
                                      fieldOfView: i.fieldOfView, style: style, dt: i.dt,
                                      verticalOffset: i.framingVerticalOffset, sizeOffset: i.framingSizeOffset)
+            cmd = clampedToBounds(cmd, i)
             moving = !cmd.isStill
             let how = i.onAir ? "Following gently (on air)" : "Following"
             let picked = lockedTargetID == target.id
@@ -274,12 +337,25 @@ public struct OperatorBrain: Sendable {
         if !i.onAir && lostFor > searchAfter && i.fieldOfView < 0.6 {
             if searchStarted == nil { searchStarted = i.now }
             if i.now - (searchStarted ?? i.now) < searchFor {
-                cmd.zoom = -0.25
-                text = "Widening out to find " + (look.signature != nil ? "them" : "someone")
+                let atMinZoom = i.operatingBounds.map { (i.position?.value.zoom ?? Visca.zoomMax) <= $0.zoomMin + 100 } ?? false
+                if !atMinZoom {
+                    cmd.zoom = -0.25
+                    text = "Widening out to find " + (look.signature != nil ? "them" : "someone")
+                }
             }
+        } else if !i.onAir && lostFor > searchAfter,
+                  let m = i.learnedMotion, let ap = m.actionPan, let at = m.actionTilt,
+                  let pos = i.position?.value,
+                  abs(pos.pan - ap) > 800 || abs(pos.tilt - at) > 640 {
+            let target = PTZPosition(pan: ap, tilt: at, zoom: m.actionZoom ?? pos.zoom)
+            moving = false
+            framing.reset()
+            return (.glide(target, speed: effectiveGlideSpeed(i)),
+                    OperatorStatus("Checking where the action usually happens", .waiting))
         } else if i.onAir && lostFor > searchAfter && lockedTargetID == nil && look.signature == nil {
             text = "Nobody to follow. Holding still while on air."
         }
+        cmd = clampedToBounds(cmd, i)
         moving = !cmd.isStill
         return (.drive(cmd), OperatorStatus(text, .waiting))
     }
@@ -409,7 +485,7 @@ public struct OperatorBrain: Sendable {
         if failedShot == id { return (.none, OperatorStatus("Couldn't reach “\(shot.name)”. Pause and resume to retry.", .problem)) }
         if i.onAir { return (.none, OperatorStatus("Will move to “\(shot.name)” once off air", .waiting)) }
         shotMove = (shot, i.now)
-        return (.glide(shot.position, speed: glideSpeed), OperatorStatus("Moving to “\(shot.name)”", .working))
+        return (.glide(shot.position, speed: effectiveGlideSpeed(i)), OperatorStatus("Moving to “\(shot.name)”", .working))
     }
 
     private mutating func rotate(_ ids: [UUID], seconds: Double, _ i: Inputs) -> (OperatorAction, OperatorStatus) {
@@ -492,7 +568,7 @@ public struct OperatorBrain: Sendable {
             if let fresh, fresh.isNear(move.start) { return again(.ready) }
             if !i.onAir {
                 set(.toStart(startedAt: i.now))
-                return (.glide(move.start, speed: glideSpeed), OperatorStatus("Going to the start of \(name)", .working))
+                return (.glide(move.start, speed: effectiveGlideSpeed(i)), OperatorStatus("Going to the start of \(name)", .working))
             }
             // Live and not at the start: never jump. Play smoothly from here to the end.
             guard let fresh else { return (.none, OperatorStatus("Waiting for the camera's position", .waiting)) }

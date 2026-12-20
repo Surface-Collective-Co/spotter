@@ -1,5 +1,25 @@
 import Foundation
 
+/// One person spotted in the camera's picture while Spotter was watching.
+public struct LearnPerson: Codable, Equatable, Sendable {
+    /// Middle across the picture (0 = left, 1 = right).
+    public var x: Double
+    /// Vertical middle of the upper-body box (0 = top, 1 = bottom).
+    public var y: Double
+    /// Bottom edge of the upper-body box (waist/hips, used to place them on the stage).
+    public var bottom: Double
+    public var height: Double
+    public var torso: Double?
+    public var facing: Double?
+    /// Speed across the picture in picture-widths per second.
+    public var speed: Double?
+
+    public init(x: Double, y: Double, bottom: Double, height: Double, torso: Double? = nil, facing: Double? = nil, speed: Double? = nil) {
+        self.x = x; self.y = y; self.bottom = bottom; self.height = height
+        self.torso = torso; self.facing = facing; self.speed = speed
+    }
+}
+
 /// One reading of where a camera pointed while Spotter watched the operators.
 public struct LearnSample: Codable, Equatable, Sendable {
     public var t: Double
@@ -13,10 +33,14 @@ public struct LearnSample: Codable, Equatable, Sendable {
     public var mode: ServiceMode?
     /// Moved by a person, not by Spotter.
     public var byHand: Bool
+    /// People spotted in the frame at this moment (nil for older logs or when nobody was seen).
+    public var people: [LearnPerson]?
 
-    public init(t: Double, camera: String, position: PTZPosition, onAir: Bool? = nil, mode: ServiceMode? = nil, byHand: Bool = true) {
+    public init(t: Double, camera: String, position: PTZPosition, onAir: Bool? = nil, mode: ServiceMode? = nil,
+                byHand: Bool = true, people: [LearnPerson]? = nil) {
         self.t = t; self.camera = camera; pan = position.pan; tilt = position.tilt; zoom = position.zoom
         self.onAir = onAir; self.mode = mode; self.byHand = byHand
+        self.people = (people?.isEmpty == true) ? nil : people
     }
 
     public var position: PTZPosition { PTZPosition(pan: pan, tilt: tilt, zoom: zoom) }

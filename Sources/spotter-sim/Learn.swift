@@ -48,15 +48,18 @@ func runLearn() {
 
     let detector = PersonDetector(poseEvery: 1)
     var readings: [String: ShotReading] = [:]
+    var peopleReadings: [String: [LearnPerson]] = [:]
     let started = Date()
     for (k, url) in files.sorted(by: { $0.key < $1.key }) {
-        guard let data = try? Data(contentsOf: url), let r = ShotReader.read(jpeg: data, detector: detector) else { continue }
-        readings[k] = r
+        guard let data = try? Data(contentsOf: url), let info = ShotReader.inspect(jpeg: data, detector: detector) else { continue }
+        readings[k] = info.reading
+        if !info.people.isEmpty { peopleReadings[k] = info.people }
+        let r = info.reading
         if args.contains("--show-readings") { print(url.lastPathComponent, r.summary, String(format: "cut %.2f head %.3f people %d", r.cutTorsos ?? -1, r.headroom ?? -1, r.people)) }
     }
     print(String(format: "%d samples, %d pictures read in %.1f s", samples.count, readings.count, Date().timeIntervalSince(started)))
 
-    let result = LearnAnalyzer.analyze(rec, readings: readings)
+    let result = LearnAnalyzer.analyze(rec, readings: readings, peopleReadings: peopleReadings)
     print("\n== Shot styles")
     for s in result.styles {
         print(String(format: "%@  %@  %@  ×%d  %.0f s  pan %d tilt %d zoom %d  moments %@", s.camera, s.name, s.reading.summary,
@@ -64,6 +67,25 @@ func runLearn() {
     }
     print("\n== Move styles")
     for m in result.moveStyles { print("\(m.camera)  \(m.name)  ×\(m.count)  \(Int(m.seconds)) s") }
+    print("\n== Action hotspots, bounds, defaults & speeds")
+    for cam in result.info.cameras {
+        for h in result.actionHotspots.filter({ $0.camera == cam.key }) {
+            print(String(format: "  %@ hotspot: pan %d tilt %d zoom %d span %d roam %.1f (%.0f s)",
+                         cam.key, h.pan, h.tilt, h.typicalZoom, h.panSpan, h.roamBodyHeights, h.seconds))
+        }
+        if let b = result.bounds[cam.key] {
+            print("  \(cam.key) bounds: pan \(b.workingPanMin)...\(b.workingPanMax), tilt \(b.workingTiltMin)...\(b.workingTiltMax), zoom \(b.workingZoomMin)...\(b.workingZoomMax)"
+                  + (b.inferredStage.map { ", stage \($0.panLeft)...\($0.panRight) floor \($0.tiltFloor)" } ?? ""))
+        }
+        if let d = result.defaults.first(where: { $0.camera == cam.key && $0.mode == nil }) {
+            print(String(format: "  %@ default return: pan %d tilt %d zoom %d (%d visits, conf %.2f)",
+                         cam.key, d.position.pan, d.position.tilt, d.position.zoom, d.visits, d.confidence))
+        }
+        if let mp = result.motionProfiles[cam.key] {
+            print(String(format: "  %@ speeds: onAir %.2f widths/s, offAir %.2f widths/s, points %d",
+                         cam.key, mp.onAir?.medianWidthsPerSecond ?? 0, mp.offAir?.medianWidthsPerSecond ?? 0, mp.atPoints.count))
+        }
+    }
     print("\n== Moves: \(result.moves.count); peak °/s median by moment")
     for mode in ServiceMode.allCases {
         let ms = result.moves.filter { $0.mode == mode && $0.seconds >= 1.5 }

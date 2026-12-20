@@ -167,6 +167,20 @@ public enum ConnectorEdits {
                 throw EditProblem("stage_area must be {left, right, front_edge} in percent of the picture, or none.")
             }
         }
+        if a.has("operating_bounds") {
+            if a.isNone("operating_bounds") {
+                n.operatingBounds = nil; said.append("cleared learned operating bounds")
+            } else {
+                throw EditProblem("operating_bounds can only be cleared with \"none\" (Spotter learns bounds by watching).")
+            }
+        }
+        if a.has("learned_motion") {
+            if a.isNone("learned_motion") {
+                n.learnedMotion = nil; said.append("reset learned movement speeds")
+            } else {
+                throw EditProblem("learned_motion can only be cleared with \"none\" (Spotter learns speeds by watching).")
+            }
+        }
         c = n
         return said
     }

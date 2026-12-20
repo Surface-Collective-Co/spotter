@@ -423,6 +423,12 @@ extension AppModel {
             guard let v = a.number("monthly_claude_limit_dollars"), v >= 0, v <= 200 else { throw EditProblem("monthly_claude_limit_dollars must be 0–200.") }
             cap = v; said.append(String(format: "Claude limit $%.2f a month", v))
         }
+        var clearDirector = false
+        if a.has("learned_switching") {
+            guard a.isNone("learned_switching") else { throw EditProblem("learned_switching can only be cleared with \"none\".") }
+            clearDirector = true
+            said.append("cleared learned auto-switching preferences")
+        }
         guard !said.isEmpty else { throw EditProblem("Say what to change.") }
 
         if let hold { setWorshipHold(hold) }
@@ -432,6 +438,11 @@ extension AppModel {
         if feed != settings.programFeed { updateProgramFeed(feed) }
         if remote != settings.remoteControl { updateRemoteControl(remote) }
         if let cap { setClaudeMonthlyCap(cap) }
+        if clearDirector {
+            var s = settings
+            s.directorPreferences = nil
+            applyLearnedSettings(s)
+        }
         return .text(said.joined(separator: "; ") + ". Saved.")
     }
 
