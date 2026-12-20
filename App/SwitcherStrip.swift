@@ -4,7 +4,6 @@ import SwiftUI
 /// The easy switcher: tap what should be on the screen. Red = on the screen now, green = next up on the switcher.
 struct SwitcherStrip: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmBlack = false
     @State private var pendingTake: SwitcherButtonConfig?
     var compact = false
 
@@ -15,20 +14,7 @@ struct SwitcherStrip: View {
                 Text(onScreenCaption)
                     .font(.caption).foregroundStyle(captionColor)
                     .lineLimit(1)
-                if model.switcher.autoSwitchModes.contains(model.mode) {
-                    Toggle(isOn: Binding(
-                        get: { model.autoArmed }, set: model.setAutoArmed)) {
-                        if model.autoArmed, let secs = model.autoSwitchCountdown {
-                            Text("Auto-switch (\(secs)s)").font(.caption.weight(.semibold))
-                        } else {
-                            Text("Arm auto-switch").font(.caption)
-                        }
-                    }
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .disabled(!model.autoArmed && !model.canArmAuto)
-                    .help("Automatically switch to the next ready camera during \(model.mode.title) while tally confirms one live source")
-                }
+                AutoSwitchControl()
                 Spacer(minLength: 8)
                 if let msg = model.lyricsWarning {
                     Label(msg, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Palette.accent)
@@ -73,25 +59,7 @@ struct SwitcherStrip: View {
                         }
                         .help("Transition whatever is on Next (green) to the screen")
                     }
-                    HStack {
-                        if model.switcher.lowerThirdKey != nil {
-                            Button(model.lowerThirdOn ? "Hide name/caption" : "Show name/caption") {
-                                model.toggleLowerThird()
-                            }
-                        }
-                        ForEach(model.switcher.extraKeys) { k in
-                            let on = model.activeKeys.contains(k.keyNumber)
-                            Button(k.name) { model.toggleKey(k.keyNumber) }
-                                .tint(on ? Palette.accent : nil)
-                                .help(on ? "\(k.name) is showing (\(model.switcher.make.keyName(k.keyNumber))). Click to take it off." : "Show \(k.name) (\(model.switcher.make.keyName(k.keyNumber))) over the picture")
-                        }
-                        if let fix = model.fixLyricsTitle {
-                            Button(fix) { model.fixLyrics() }
-                                .tint(model.lyricsWarning == nil ? nil : Palette.accent)
-                                .help("Lyrics look wrong? This puts their key back to its settings on the switcher. It doesn't turn them on or off.")
-                        }
-                        Button("Fade to black…") { confirmBlack = true }
-                    }
+                    SwitcherOverlays()
                 }
                 .fixedSize()
             }
@@ -99,11 +67,6 @@ struct SwitcherStrip: View {
         .disabled(model.isSendingSwitcherCommand)
         .padding(compact ? 10 : 14)
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 14))
-        .confirmationDialog("Fade the screen to black?", isPresented: $confirmBlack) {
-            Button("Fade to black", role: .destructive) { model.fadeToBlack() }
-        } message: {
-            Text("Press the button again to fade back in.")
-        }
         .alert("Take this camera live?", isPresented: Binding(
             get: { pendingTake != nil },
             set: { if !$0 { pendingTake = nil } }
@@ -221,5 +184,59 @@ struct SwitcherStrip: View {
         if upper.hasPrefix("MEM:") { return "square.stack.3d.up" }
         if upper.hasPrefix("AUX:") { return "tv" }
         return "rectangle.on.rectangle"
+    }
+}
+
+/// Both the engineering console and the operator desks share the same arming rules.
+struct AutoSwitchControl: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.switcher.autoSwitchModes.contains(model.mode) {
+            Toggle(isOn: Binding(
+                get: { model.autoArmed }, set: model.setAutoArmed)) {
+                if model.autoArmed, let secs = model.autoSwitchCountdown {
+                    Text("Auto-switch (\(secs)s)").font(.caption.weight(.semibold))
+                } else {
+                    Text("Arm auto-switch").font(.caption)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .disabled(!model.autoArmed && !model.canArmAuto)
+            .help("Automatically switch to the next ready camera during \(model.mode.title) while tally confirms one live source")
+        }
+    }
+}
+
+struct SwitcherOverlays: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmBlack = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if model.switcher.lowerThirdKey != nil {
+                Button(model.lowerThirdOn ? "Hide caption" : "Show caption") { model.toggleLowerThird() }
+            }
+            ForEach(model.switcher.extraKeys) { key in
+                let on = model.activeKeys.contains(key.keyNumber)
+                Button(on ? "Hide \(key.name)" : "Show \(key.name)") { model.toggleKey(key.keyNumber) }
+                    .help(model.switcher.make.keyName(key.keyNumber))
+            }
+            if let fix = model.fixLyricsTitle {
+                Button(fix) { model.fixLyrics() }
+                    .tint(model.lyricsWarning == nil ? nil : Palette.accent)
+                    .help("Restore the saved key settings without turning lyrics on or off.")
+            }
+            Button("Fade to black…") { confirmBlack = true }
+        }
+        .disabled(model.isSendingSwitcherCommand)
+        .onChange(of: model.rehearsal) { confirmBlack = false }
+        .onChange(of: model.switcher) { confirmBlack = false }
+        .confirmationDialog("Fade the screen to black?", isPresented: $confirmBlack) {
+            Button("Fade to black", role: .destructive) { model.fadeToBlack() }
+        } message: {
+            Text("Press the button again to fade back in.")
+        }
     }
 }

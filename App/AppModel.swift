@@ -107,7 +107,7 @@ final class AppModel {
     private(set) var recoveryNeeded = false
     private(set) var recoveryReady = false
     private(set) var recoveryPreparing = false
-    private var cueProgress = CueProgress()
+    private(set) var cueProgress = CueProgress()
     @ObservationIgnored private var recoveryPrep: ShotReference?
     @ObservationIgnored private var cuePrep: ShotReference?
     /// A move a run-of-show cue got ready: that camera waits at its start and plays when live.
@@ -1719,8 +1719,6 @@ final class AppModel {
 
     // MARK: - Service cues
 
-    var completedCues: Set<UUID> { cueProgress.completed }
-
     var nextCue: ServiceCue? { cueProgress.next(in: settings.cues) }
 
     func setCues(_ cues: [ServiceCue]) {
@@ -1756,7 +1754,7 @@ final class AppModel {
             applyMode()
         }
         cueProblem = nil
-        cueProgress.advance(cue.id)
+        cueProgress.advance(cue.id, skip: skip)
         record(skip ? "Skipped “\(cue.title)”" : "Ran “\(cue.title)”")
     }
 

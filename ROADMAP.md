@@ -1,21 +1,22 @@
 # Roadmap
 
-## Operator experience goal
+## Operator workspaces
 
-[Service Guide and Director](docs/ux/index.html) are the two target workspaces for the Mac app.
-They share one service, camera jobs, recording state and switcher. Changing workspace must never
-send a command or reset the plan.
+[Service Guide and Director](docs/ux/index.html) share one service, camera jobs, recording
+state and switcher. Changing workspace must never send a command or reset the plan.
 
-- **Service Guide** opens first for volunteers. Show the run of show, current moment, audience
-  picture and one explained shot choice. Keep manual choices available when the plan changes.
-- **Director** puts local Preview beside Program. Inspect a shot, choose mix or cut, then
-  explicitly take that source. Distinguish a camera image from the actual program feed.
-- **Migration** keeps the original console under Cameras for PTZ, picture, keys, shortcuts and
-  setups without tally. It is a fallback during the rebuild, not a third design target.
-- **Next** bring key and lyrics controls into both workspaces, add a camera detail drawer,
-  and test plan changes, disconnects and rehearsal with volunteer and director operators.
-  Check 820×560 and 1280×820 with multiple cameras and recording warnings before retiring
-  any legacy controls. Validate Ross and ATEM routing separately on approved rehearsal gear.
+- **Service Guide** opens first. Volunteers can track the last run, skipped and next cues,
+  change service moments, review suggestions and choose another input.
+- **Director** puts a local preview beside Program. Select an input, check the shot,
+  choose Mix or Cut and take it explicitly. Program identifies whether it shows the
+  actual output feed or the camera identified by tally.
+- **Shared tools** include camera adjustment, caption and lyrics keys, auto-switch,
+  fade confirmation, recording and stream controls. Cameras keeps direct switching,
+  hardware preview, special switcher commands and operation without tally available.
+- **Field validation** remains open. Rehearse with volunteers and directors. Verify cue
+  changes, tracker recovery, key repair, recording warnings and tally loss on approved
+  Ross and ATEM systems separately. Check that the output matches the selected source
+  before and after a transition.
 
 ## Current capabilities
 - Cameras: Marshall; AViPAS and Canon PTZ models (built from the makers' documents, waiting for a try on real ones).

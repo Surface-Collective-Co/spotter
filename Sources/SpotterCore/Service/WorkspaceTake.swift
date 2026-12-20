@@ -19,9 +19,20 @@ public struct WorkspaceTake: Equatable, Sendable {
         self.mix = mix
     }
 
+    /// Camera buttons come first. Never offer a second name for a wired input,
+    /// a command, or an alias that would bypass the camera's take warning.
+    public static func sources(_ buttons: [SwitcherButtonConfig], make: SwitcherMake) -> [SwitcherButtonConfig] {
+        var seen = Set<Int>()
+        return buttons.filter { button in
+            guard let input = RossTalk.inputNumber(button.source), button.source == RossTalk.input(input),
+                  make.inputs.contains(input), !make.runsCommand(button.source) else { return false }
+            return seen.insert(input).inserted
+        }
+    }
+
     public func isAvailable(buttons: [SwitcherButtonConfig], program: Set<Int>) -> Bool {
-        guard buttons.contains(button), !make.runsCommand(button.source),
-              let input = make.tallyNumber(button.source), make.inputs.contains(input) else { return false }
+        guard Self.sources(buttons, make: make).contains(button),
+              let input = make.tallyNumber(button.source) else { return false }
         if rehearsal { return true }
         guard let programInput, program == [programInput] else { return false }
         return input != programInput

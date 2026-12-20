@@ -35,6 +35,26 @@ one-tap control of the switcher.
 - **Phone and Claude:** control it from a paired phone, or connect Claude to it.
 - **Practice camera:** use this Mac's webcam with a pretend pan/tilt/zoom to try it at home.
 
+## Running a service
+
+Choose **Service Guide** to follow the plan. Open **Service** to prepare cues, then use
+**Run cue** or **Skip**. A moment changes the cameras’ jobs. Select a thumbnail to
+override a suggestion, then press **Show** to send that source to the screen.
+
+Choose **Director** to compare a local preview with Program. Select a source or use
+⌘1–9 to stage it locally. Choose **Mix** or **Cut**, then press the button naming the
+source. Staging leaves the hardware preview alone. **Program · Source** shows the
+camera identified by tally. **Program · Feed** shows the actual switcher output.
+
+In either workspace, **Adjust camera** opens movement, saved shots, picture and following
+controls. Choose **Done** to return. Manual takes in these workspaces require one confirmed
+on-air input. In rehearsal they are simulated and logged in Service. Disarm auto-switch
+before taking a shot manually.
+
+**Cameras** opens the direct console. Its picture buttons and ⌘1–9 shortcuts can
+immediately put a source on air. Use it for hardware preview, special switcher commands,
+or a switcher without tally. Check the switcher monitor first.
+
 ## Works with
 
 | Gear | Tested on the real thing? |

@@ -14,7 +14,7 @@ struct RecordingBar: View {
 
     var body: some View {
         let hasButtons = !model.recorders.isEmpty || model.stream != nil
-        if hasButtons || !model.recordingWarnings.isEmpty {
+        if hasButtons || !model.recordingWarnings.isEmpty || model.recordingMessage != nil {
             VStack(alignment: .leading, spacing: 6) {
                 if hasButtons { HStack(spacing: 10) {
                     if !model.recorders.isEmpty { recording.disabled(model.recordingBusy) }
