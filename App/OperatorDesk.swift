@@ -8,6 +8,7 @@ enum OperatorWorkspace: String, CaseIterable {
 /// Both desks stage a camera locally. Only the explicit take goes to the switcher.
 struct OperatorDesk: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     let guide: Bool
     @State private var staged: SwitcherButtonConfig?
     @State private var inspecting: UUID?
@@ -19,31 +20,40 @@ struct OperatorDesk: View {
     }
 
     private var live: SwitcherButtonConfig? {
-        guard model.workspaceProgram.count == 1 else { return nil }
+        guard model.deskProgram.count == 1 else { return nil }
         return model.switcherButtons.first { button in
-            model.switcher.make.tallyNumber(button.source) == model.workspaceProgram.first
+            model.switcher.make.tallyNumber(button.source) == model.deskProgram.first
         }
     }
 
     private var choice: WorkspaceTake? {
         let suggestion = guide ? inputs.first { RossTalk.inputNumber($0.source) == model.suggestedInput } : nil
         guard let button = staged ?? suggestion, inputs.contains(button), button != live else { return nil }
-        return WorkspaceTake(button: button, program: model.workspaceProgram, mode: model.mode,
+        return WorkspaceTake(button: button, program: model.deskProgram, mode: model.mode,
                              rehearsal: model.rehearsal, make: model.switcher.make, mix: model.switcher.smoothTakes)
     }
 
+    private var physicalProgram: String {
+        guard model.workspaceProgram.count == 1, let id = model.workspaceProgram.first else { return "unconfirmed" }
+        return inputs.first { RossTalk.inputNumber($0.source) == id }?.name ?? "Input \(id)"
+    }
+
     private var notice: String? {
-        if !model.switcher.enabled { return "Set up a switcher in Setup to show a camera on air." }
+        if let problem = model.workspaceOutput.problem { return problem }
+        if let request = model.workspaceOutput.pending {
+            return "Waiting for the switcher to confirm \(request.choice.button.name)…"
+        }
+        if !model.switcher.enabled { return "Connect a switcher to put shots on air." }
         if inputs.isEmpty { return "Assign switcher inputs to your cameras in Setup." }
         if model.autoArmed { return "Auto-switch is armed. Disarm it to take a shot here." }
-        if model.rehearsal { return "Rehearsal · Simulated takes appear in the Service timeline." }
-        if model.workspaceProgram.count != 1 {
+        if model.rehearsal { return "Simulated program only · Actual switcher output: \(physicalProgram)" }
+        if model.deskProgram.count != 1 {
             return "Waiting for one confirmed on-air source. Check tally in Service."
         }
         return nil
     }
 
-    var body: some View {
+    private var layout: some View {
         GeometryReader { geo in
             let compact = geo.size.width < 980 || geo.size.height < 570
             VStack(spacing: 0) {
@@ -69,24 +79,37 @@ struct OperatorDesk: View {
                     in: RoundedRectangle(cornerRadius: 14))
         .environment(\.colorScheme, guide ? .light : .dark)
         .tint(accent)
-        .onChange(of: model.mode) { staged = nil }
-        .onChange(of: model.rehearsal) { staged = nil }
-        .onChange(of: inputs) { staged = nil }
-        .onChange(of: model.workspaceProgram) {
-            if staged == live || model.workspaceProgram.count != 1 { staged = nil }
-        }
-        .onChange(of: choice) { pending = nil }
-        .alert("Take this source live?", isPresented: Binding(
-            get: { pending != nil }, set: { if !$0 { pending = nil } }
-        ), presenting: pending) { take in
-            Button("Take \(take.button.name) anyway") { model.takeFromWorkspace(take) }
-            Button("Cancel", role: .cancel) {}
-        } message: { take in
-            Text(warning(take) ?? "Confirm that the picture is ready.")
-        }
+    }
+
+    private var showWarning: Binding<Bool> {
+        Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })
+    }
+
+    var body: some View {
+        layout
+            .onChange(of: guide) { inspecting = nil; pending = nil }
+            .onChange(of: model.mode) { staged = nil }
+            .onChange(of: model.workspaceOutput.completed) { old, new in
+                guard new > old, !guide, let previous = model.workspaceOutput.previous else { return }
+                staged = inputs.first { RossTalk.inputNumber($0.source) == previous }
+            }
+            .onChange(of: model.rehearsal) { staged = nil }
+            .onChange(of: inputs) { staged = nil }
+            .onChange(of: model.deskProgram) {
+                if staged == live || (!model.rehearsal && !model.tallyIsReceiving) { staged = nil }
+            }
+            .onChange(of: choice) { pending = nil }
+            .alert(Text("Take this source live?"),
+                   isPresented: showWarning, presenting: pending) { take in
+                Button("Take \(take.button.name) anyway") { model.takeFromWorkspace(take) }
+                Button("Cancel", role: .cancel) {}
+            } message: { take in
+                Text(warning(take) ?? "Confirm that the picture is ready.")
+            }
     }
 
     private func warning(_ take: WorkspaceTake) -> String? {
+        if take.rehearsal { return nil }
         if let reason = model.takeWarning(for: take.button.source) { return reason }
         if model.snapshots[take.button.id]?.frame == nil {
             return "No local picture for \(take.button.name). Check the switcher monitor before continuing."
@@ -98,7 +121,7 @@ struct OperatorDesk: View {
         HStack(spacing: 12) {
             if let inspecting, model.camera(inspecting) != nil {
                 Button("Done") { self.inspecting = nil }
-                Label(live.map { "On air · " + $0.name } ?? "On air unknown", systemImage: "dot.radiowaves.left.and.right")
+                Label("On air · " + physicalProgram, systemImage: "dot.radiowaves.left.and.right")
                     .lineLimit(1)
             } else if !model.settings.cameras.isEmpty {
                 Menu {
@@ -132,6 +155,14 @@ struct OperatorDesk: View {
                 if let notice {
                     HStack {
                         Label(notice, systemImage: "info.circle")
+                        if !model.switcher.enabled || inputs.isEmpty {
+                            Button("Open Setup") { openWindow(id: "setup") }
+                        } else if !model.rehearsal && model.deskProgram.count != 1 && !model.workspaceOutput.blocked {
+                            Button("Check tally") { openWindow(id: "service") }
+                        }
+                        if model.workspaceOutput.problem != nil {
+                            Button("I checked Program") { model.acknowledgeTakeProblem() }
+                        }
                         if model.autoArmed {
                             Button("Disarm") { model.setAutoArmed(false) }
                         }
@@ -185,9 +216,16 @@ struct OperatorDesk: View {
         return Label {
             VStack(alignment: .leading, spacing: 2) {
                 if next || skipped || last {
-                    Text(status.uppercased()).font(.caption2.bold())
+                    HStack {
+                        Text(status.uppercased())
+                        if last, let start = model.cueStartedAt {
+                            Text(start, style: .timer).monospacedDigit()
+                                .help("Elapsed time since this cue ran")
+                        }
+                    }.font(.caption2.bold())
                 }
-                Text(cue.title).fontWeight(next || last ? .semibold : .regular)
+                Text(cue.title.isEmpty ? "Untitled cue" : cue.title)
+                    .fontWeight(next || last ? .semibold : .regular)
             }
         } icon: { Image(systemName: icon) }
         .foregroundStyle(next ? accent : Color.secondary)
@@ -197,7 +235,14 @@ struct OperatorDesk: View {
     private func plan(compact: Bool, available: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: compact ? 5 : 9) {
             if !model.settings.cues.isEmpty {
-                Text("Run of show").font(.headline)
+                HStack {
+                    Text("Run of show").font(.headline)
+                    Spacer()
+                    let cues = model.settings.cues
+                    let processed = cues.filter { model.cueProgress.completed.contains($0.id) }.count
+                    Text("\(processed)/\(cues.count)").monospacedDigit().foregroundStyle(.secondary)
+                        .help("Cues run or skipped")
+                }
                 ScrollViewReader { reader in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
@@ -214,7 +259,10 @@ struct OperatorDesk: View {
                 }
                 Divider()
             } else {
-                Text("Add cues or import a plan in Service.").foregroundStyle(.secondary)
+                Button { openWindow(id: "service") } label: {
+                    Label("Plan the service", systemImage: "list.bullet.rectangle")
+                }
+                .help("Add cues or import a plan in Run of show")
             }
             Text("Service moments").font(.headline)
             ForEach(Array(ServiceMode.serviceModes.enumerated()), id: \.element.id) { index, mode in
@@ -233,20 +281,21 @@ struct OperatorDesk: View {
     }
 
     private var programLabel: String {
-        if model.workspaceProgram.count > 1 { return "Multiple sources" }
-        if let input = model.workspaceProgram.first { return "Input \(input)" }
+        if model.rehearsal && model.deskProgram.isEmpty { return "No shot yet" }
+        if model.deskProgram.count > 1 { return "Multiple sources" }
+        if let input = model.deskProgram.first { return "Input \(input)" }
         return "Unconfirmed"
     }
 
     private var program: some View {
-        monitor(model.programWatcher == nil ? "Program · Source" : "Program · Feed",
+        monitor(model.rehearsal ? "Program · Simulated" : model.programWatcher == nil ? "Program · Source" : "Program · Feed",
                 button: live, program: true)
     }
 
     private func monitor(_ title: String, button: SwitcherButtonConfig?, program: Bool) -> some View {
-        let output = program && model.programWatcher != nil
+        let output = program && !model.rehearsal && model.programWatcher != nil
         let frame = output ? model.programFrame : button.flatMap { model.snapshots[$0.id]?.frame }
-        let edge: Color = button == nil ? .secondary : program ? Palette.onAir : Palette.preview
+        let edge: Color = button == nil ? .secondary : program ? (model.rehearsal ? Palette.accent : Palette.onAir) : Palette.preview
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text(title.uppercased()).font(.system(.caption, design: .monospaced).bold())
@@ -259,7 +308,7 @@ struct OperatorDesk: View {
                     VideoLayerView(frame: frame)
                 } else {
                     Text(output ? model.programFeedStatus ?? "Waiting for program feed" :
-                            button == nil ? (program ? "Check the switcher monitor" : "Choose a shot below") : "No local picture")
+                            button == nil ? (program ? (model.rehearsal ? "Simulate a shot to see it here" : "Check the switcher monitor") : "Choose a shot below") : "No local picture")
                         .foregroundStyle(.white)
                 }
                 if output && model.programProblem {
@@ -276,10 +325,10 @@ struct OperatorDesk: View {
         return layout {
             ForEach(Array(inputs.enumerated()), id: \.element.id) { index, camera in
                 if !vertical || camera != live {
-                    let onAir = model.workspaceProgram.contains(RossTalk.inputNumber(camera.source) ?? -1)
+                    let onAir = model.deskProgram.contains(RossTalk.inputNumber(camera.source) ?? -1)
                     let selected = choice?.button == camera
                     let selectionLabel = guide && staged == nil ? "Suggested" : "Local"
-                    let prefix = onAir ? "On air · " : selected ? "\(selectionLabel) · " : ""
+                    let prefix = onAir ? (model.rehearsal ? "Simulated · " : "On air · ") : selected ? "\(selectionLabel) · " : ""
                     let tile = ZStack(alignment: .bottomLeading) {
                         Color.black
                         if let frame = model.snapshots[camera.id]?.frame {
@@ -296,12 +345,13 @@ struct OperatorDesk: View {
                     .frame(width: vertical ? nil : 140)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(
-                        onAir ? Palette.onAir : selected ? Palette.preview : .clear, lineWidth: 3))
+                        onAir ? (model.rehearsal ? Palette.accent : Palette.onAir) : selected ? Palette.preview : .clear, lineWidth: 3))
                     if onAir {
                         tile
                     } else {
                         Button { staged = camera } label: { tile }
                             .buttonStyle(.plain)
+                            .disabled(model.workspaceOutput.pending != nil)
                             .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command) : nil)
                             .help("Inspect \(camera.name) locally without changing the switcher")
                             .contextMenu {
@@ -334,7 +384,10 @@ struct OperatorDesk: View {
                     .foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
-            if staged != nil { Button("Cancel") { staged = nil } }
+            if staged != nil && model.workspaceOutput.pending == nil {
+                Button("Cancel") { staged = nil }
+                    .keyboardShortcut(.cancelAction)
+            }
             if !guide {
                 Picker("Transition", selection: Binding(get: { model.switcher.smoothTakes }, set: { mix in
                     var config = model.switcher
@@ -352,8 +405,8 @@ struct OperatorDesk: View {
                     else { model.takeFromWorkspace(take) }
                 }
                 .buttonStyle(DeskTakeStyle(guide: guide, accent: accent))
-                .disabled(!model.switcher.enabled || model.isSendingSwitcherCommand || model.autoArmed ||
-                          !take.isAvailable(buttons: inputs, program: model.workspaceProgram))
+                .disabled(model.workspaceOutput.blocked || !model.switcher.enabled || model.isSendingSwitcherCommand || model.autoArmed ||
+                          !take.isAvailable(buttons: inputs, program: model.deskProgram))
             }
         }
         .padding(12)

@@ -226,20 +226,56 @@ struct ServiceDesk: View {
 
 struct ServiceControls: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @State private var confirmingReset = false
+
+    private func details(_ cue: ServiceCue) -> String {
+        var effects: [String] = []
+        if let mode = cue.mode { effects.append(mode.title) }
+        if let shot = cue.shot {
+            effects.append(model.shotChoices.first { $0.ref == shot }?.name ?? "Missing shot")
+        }
+        if let move = cue.move {
+            effects.append(model.moveChoices.first { $0.ref == move }?.name ?? "Missing move")
+        }
+        return effects.joined(separator: " · ")
+    }
+
+    private func nextRow(_ cue: ServiceCue) -> some View {
+        let title = cue.title.isEmpty ? "Untitled cue" : cue.title
+        let effects = details(cue)
+        return HStack(spacing: 8) {
+            Text("Next").foregroundStyle(Palette.muted)
+            Text(title).bold().lineLimit(1).help(title)
+            if !effects.isEmpty {
+                Text(effects).foregroundStyle(Palette.muted).lineLimit(1).layoutPriority(-1)
+            }
+            Button("Run cue") { model.advanceCue(expected: cue) }
+                .help("Run “\(title)”" + (effects.isEmpty ? "" : " · " + effects))
+            Button("Skip") { model.advanceCue(skip: true, expected: cue) }
+                .help("Skip “\(title)” without changing camera jobs")
+        }
+    }
 
     var body: some View {
-        if model.nextCue != nil || model.recoveryNeeded || model.rehearsal {
+        if !model.settings.cues.isEmpty || model.recoveryNeeded || model.rehearsal {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     if model.rehearsal { Label("Rehearsal", systemImage: "play.rectangle").foregroundStyle(Palette.accent) }
                     if let next = model.nextCue {
-                        Text("Next: \(next.title)").lineLimit(1)
-                        Button("Run cue") { model.advanceCue() }
-                        Button("Skip") { model.advanceCue(skip: true) }
+                        nextRow(next)
+                    } else if !model.settings.cues.isEmpty {
+                        Label("End of plan", systemImage: "checkmark.circle")
+                        Button("Reset plan…") { confirmingReset = true }
+                            .confirmationDialog("Return to the first cue?", isPresented: $confirmingReset) {
+                                Button("Reset plan") { model.resetCues() }
+                            } message: {
+                                Text("Clears cue progress and releases shots or moves prepared by the plan.")
+                            }
                     }
                     Spacer(minLength: 0)
                     if model.recoveryNeeded {
-                        if model.recoveryShot == nil { Text("Set a recovery wide shot in Service.") }
+                        if model.recoveryShot == nil { Button("Set recovery shot…") { openWindow(id: "service") } }
                         else if model.recoveryReady { Button("Take recovery wide") { model.takeRecovery() } }
                         else if model.recoveryPreparing { Text("Checking recovery shot…") }
                         else { Button("Prepare recovery wide") { model.prepareRecovery() }.disabled(!model.canPrepareRecovery) }

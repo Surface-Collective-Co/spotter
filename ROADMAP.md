@@ -13,6 +13,9 @@ state and switcher. Changing workspace must never send a command or reset the pl
 - **Shared tools** include camera adjustment, caption and lyrics keys, auto-switch,
   fade confirmation, recording and stream controls. Cameras keeps direct switching,
   hardware preview, special switcher commands and operation without tally available.
+- **Rehearsal and confirmation** keep the simulated output separate from switcher tally.
+  The desks wait for a confirmed source after each live take. Director then previews the
+  previous source. Missing confirmation requires an operator check.
 - **Field validation** remains open. Rehearse with volunteers and directors. Verify cue
   changes, tracker recovery, key repair, recording warnings and tally loss on approved
   Ross and ATEM systems separately. Check that the output matches the selected source

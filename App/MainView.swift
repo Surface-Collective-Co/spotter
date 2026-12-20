@@ -56,7 +56,6 @@ struct MainView: View {
                     }
                 } else {
                     OperatorDesk(guide: workspace == .guide)
-                        .id(workspace)
                         .padding(.horizontal, 16)
                 }
             }

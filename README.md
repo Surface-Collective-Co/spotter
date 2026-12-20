@@ -40,16 +40,25 @@ one-tap control of the switcher.
 Choose **Service Guide** to follow the plan. Open **Service** to prepare cues, then use
 **Run cue** or **Skip**. A moment changes the cameras’ jobs. Select a thumbnail to
 override a suggestion, then press **Show** to send that source to the screen.
+The plan counts both run and skipped cues. The timer follows the last cue that ran.
+After the last item, **Reset plan** clears progress for the next service.
 
 Choose **Director** to compare a local preview with Program. Select a source or use
 ⌘1–9 to stage it locally. Choose **Mix** or **Cut**, then press the button naming the
 source. Staging leaves the hardware preview alone. **Program · Source** shows the
 camera identified by tally. **Program · Feed** shows the actual switcher output.
+Once the switcher confirms a take, Director puts the previous source in local preview.
+Switching between workspaces preserves a manually staged shot.
 
 In either workspace, **Adjust camera** opens movement, saved shots, picture and following
 controls. Choose **Done** to return. Manual takes in these workspaces require one confirmed
-on-air input. In rehearsal they are simulated and logged in Service. Disarm auto-switch
-before taking a shot manually.
+on-air input. Disarm auto-switch before taking a shot manually. If a change goes
+unconfirmed, check the switcher before acknowledging the warning. Spotter won't retry
+that take automatically.
+
+Turn on **Rehearsal** in **Service** to practice. **Program · Simulated** shows the
+shot you chose in either workspace, with the actual switcher status shown separately.
+Simulated takes go in the Service timeline. Leaving rehearsal clears the simulated shot.
 
 **Cameras** opens the direct console. Its picture buttons and ⌘1–9 shortcuts can
 immediately put a source on air. Use it for hardware preview, special switcher commands,
@@ -95,6 +104,8 @@ Needs Xcode 16+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Node 22+ 
 ```
 swift build && swift test   # engine and tests
 xcodegen generate           # makes Spotter.xcodeproj; open it and run the Spotter scheme
+xcodebuild -project Spotter.xcodeproj -scheme Spotter -configuration Debug -derivedDataPath .build/xcode build
+scripts/check-workspaces.sh  # app model with local Ross and ATEM simulators
 node --test relay/relay.test.mjs   # relay tests
 scripts/e2e.sh clip.mp4     # full loop against the pretend camera (needs ffmpeg + mediamtx)
 ```

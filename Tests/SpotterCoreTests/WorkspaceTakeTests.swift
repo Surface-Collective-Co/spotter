@@ -48,3 +48,58 @@ final class WorkspaceTakeTests: XCTestCase {
         }
     }
 }
+
+final class WorkspaceOutputTests: XCTestCase {
+    private func choice(_ input: Int, from program: Set<Int>, rehearsal: Bool = false) -> WorkspaceTake {
+        WorkspaceTake(button: .init(name: "Stage", source: RossTalk.input(input)),
+                      program: program, mode: .prayer, rehearsal: rehearsal, make: .ross, mix: true)
+    }
+
+    func testMixWaitsForExactTallyAndDoesNotDoubleSend() {
+        var state = WorkspaceOutput()
+        let take = choice(2, from: [1])
+        XCTAssertTrue(state.begin(take, now: 10, frames: 48))
+        XCTAssertFalse(state.begin(take, now: 11, frames: 48))
+        for inputs: Set<Int> in [[1], [], [1, 2], [3]] {
+            state.observe(program: inputs, receiving: true, now: 14)
+            XCTAssertTrue(state.blocked)
+            XCTAssertNil(state.previous)
+        }
+        state.observe(program: [2], receiving: true, now: 15)
+        XCTAssertEqual(state.previous, 1)
+        XCTAssertEqual(state.completed, 1)
+        XCTAssertFalse(state.blocked)
+        state.observe(program: [3], receiving: true, now: 17)
+        XCTAssertEqual(state.completed, 1)
+    }
+
+    func testLostOrMissingTallyRequiresReviewAndNeverRetries() {
+        for receiving in [false, true] {
+            var state = WorkspaceOutput()
+            let take = choice(2, from: [1])
+            XCTAssertTrue(state.begin(take, now: 0, frames: 24))
+            state.observe(program: receiving ? [1] : [2], receiving: receiving, now: receiving ? 5 : 1)
+            XCTAssertNotNil(state.problem)
+            XCTAssertNil(state.pending)
+            XCTAssertFalse(state.begin(take, now: 6, frames: 24))
+            state.observe(program: [2], receiving: true, now: 7)
+            XCTAssertEqual(state.completed, 0)
+            state.acknowledge()
+            XCTAssertFalse(state.blocked)
+            XCTAssertNil(state.pending)
+        }
+    }
+
+    func testSimulatedProgramIsSeparateAndCannotReplayAnOldConfirmation() {
+        var state = WorkspaceOutput()
+        let first = choice(2, from: [], rehearsal: true)
+        XCTAssertEqual(state.displayed(real: [1], rehearsal: true), [])
+        XCTAssertTrue(state.begin(first, now: 0, frames: 12))
+        XCTAssertEqual(state.displayed(real: [1], rehearsal: true), [2])
+        XCTAssertTrue(state.begin(choice(3, from: [2], rehearsal: true), now: 1, frames: 12))
+        XCTAssertEqual(state.previous, 2)
+        XCTAssertFalse(state.begin(first, now: 2, frames: 12))
+        XCTAssertEqual(state.displayed(real: [1], rehearsal: false), [1])
+        XCTAssertNil(state.pending)
+    }
+}

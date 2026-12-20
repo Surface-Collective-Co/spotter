@@ -27,7 +27,7 @@ trap cleanup EXIT
 
 cat > "$WORK/mediamtx.yml" <<EOF
 logLevel: error
-rtspAddress: :$RTSP_PORT
+rtspAddress: 127.0.0.1:$RTSP_PORT
 rtspTransports: [tcp]
 rtmp: no
 hls: no
@@ -44,7 +44,8 @@ EOF
 swift build -c release --product spotter-sim >/dev/null
 SIM=.build/release/spotter-sim
 
-mediamtx "$WORK/mediamtx.yml" & MTX_PID=$!
+# Keep MediaMTX's generated certificates in the disposable test directory.
+(cd "$WORK" && exec mediamtx mediamtx.yml) & MTX_PID=$!
 sleep 1
 "$SIM" camera "${MAKE[@]}" --walk-seconds $WALK --visca-port $VISCA_PORT --rtsp "rtsp://127.0.0.1:$RTSP_PORT/cam1" --video "$CLIP" > "$WORK/camera.log" 2>&1 & SIM_PID=$!
 sleep 4
