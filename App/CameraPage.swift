@@ -7,6 +7,7 @@ struct CameraPage: View {
     let camera: CameraConfig
     let others: [CameraConfig]
     @Binding var bigCamera: UUID?
+    var adjustingOnly = false
 
     enum Part: String, CaseIterable, Identifiable {
         case control, picture, following
@@ -89,7 +90,7 @@ struct CameraPage: View {
         let next = !live && source.map { model.isOnPreview($0) } == true
         return HStack(spacing: 10) {
             Button { bigCamera = nil } label: { Image(systemName: "chevron.left") }
-                .help("Back to all cameras (Esc)")
+                .help(adjustingOnly ? "Back to the workspace" : "Back to all cameras (Esc)")
             Text(camera.name).font(.title3.weight(.semibold)).lineLimit(1)
             if live { CameraBadge("ON AIR", Palette.onAir) } else if next { CameraBadge("NEXT", Palette.preview) }
             CameraStatusLine(snap: snap).layoutPriority(-1)
@@ -99,7 +100,7 @@ struct CameraPage: View {
                                                             set: { model.pretendOnAir(camera.id, $0) }))
                     .toggleStyle(.switch).controlSize(.small).fixedSize()
             }
-            if model.switcher.enabled, let source, !live {
+            if !adjustingOnly, model.switcher.enabled, let source, !live {
                 Button("Get ready") { model.preview(source) }
                     .disabled(next || model.isSendingSwitcherCommand)
                     .help("Put \(camera.name) on Next, so it's the one that comes up")

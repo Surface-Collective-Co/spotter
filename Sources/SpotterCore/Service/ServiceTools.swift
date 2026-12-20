@@ -74,10 +74,17 @@ public struct ServiceJournal: Sendable {
 /// The current cue, including manual skips, is scoped to the current service.
 public struct CueProgress: Sendable {
     public private(set) var completed: Set<UUID> = []
+    public private(set) var skipped: Set<UUID> = []
+    public private(set) var lastRun: UUID?
 
     public init() {}
-    public mutating func advance(_ id: UUID) { completed.insert(id) }
-    public mutating func reset() { completed.removeAll() }
+    public mutating func advance(_ id: UUID, skip: Bool = false) {
+        completed.insert(id)
+        if skip { skipped.insert(id) }
+        else { lastRun = id }
+    }
+
+    public mutating func reset() { self = CueProgress() }
 
     public func next(in cues: [ServiceCue]) -> ServiceCue? {
         cues.first { !completed.contains($0.id) }

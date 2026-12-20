@@ -87,6 +87,12 @@ final class AppModel {
     /// Refreshed with the pictures, so the screen notices tally starting or stopping.
     private(set) var tallyIsReceiving = false
     private(set) var workspaceProgram: Set<Int> = []
+    private(set) var workspaceOutput = WorkspaceOutput()
+    var deskProgram: Set<Int> {
+        workspaceOutput.displayed(real: workspaceProgram, rehearsal: rehearsal)
+    }
+
+    func acknowledgeTakeProblem() { workspaceOutput.acknowledge() }
     private(set) var suggestedInput: Int?
     private(set) var autoSwitchCountdown: Int?
     private(set) var lowerThirdOn = false
@@ -107,7 +113,8 @@ final class AppModel {
     private(set) var recoveryNeeded = false
     private(set) var recoveryReady = false
     private(set) var recoveryPreparing = false
-    private var cueProgress = CueProgress()
+    private(set) var cueProgress = CueProgress()
+    private(set) var cueStartedAt: Date?
     @ObservationIgnored private var recoveryPrep: ShotReference?
     @ObservationIgnored private var cuePrep: ShotReference?
     /// A move a run-of-show cue got ready: that camera waits at its start and plays when live.
@@ -322,6 +329,11 @@ final class AppModel {
         let receiving = tally.isReceiving()
         let inputs = receiving ? Set(tally.programInputs) : []
         if inputs != workspaceProgram { workspaceProgram = inputs }
+        if let pending = workspaceOutput.pending {
+            workspaceOutput.observe(program: inputs, receiving: receiving, now: ProcessInfo.processInfo.systemUptime)
+            if let problem = workspaceOutput.problem { record(problem) }
+            else if workspaceOutput.pending == nil { record("Tally confirmed " + pending.choice.button.name) }
+        }
         if receiving != tallyIsReceiving {
             tallyIsReceiving = receiving
             if !receiving { autoArmed = false }
@@ -964,6 +976,7 @@ final class AppModel {
         autoArmed = false
         tallyIsReceiving = false
         workspaceProgram = []
+        workspaceOutput = WorkspaceOutput()
         autoDirector.reset()
         isSendingSwitcherCommand = false
         switcherMessage = nil
@@ -998,11 +1011,17 @@ final class AppModel {
 
     /// Read the board again at click time, including after a warning dialog.
     func takeFromWorkspace(_ choice: WorkspaceTake) {
+        let real = tally.isReceiving() ? Set(tally.programInputs) : []
         guard !isSendingSwitcherCommand, switcher.enabled, !autoArmed,
               choice.mode == mode, choice.rehearsal == rehearsal,
               choice.mix == switcher.smoothTakes, choice.make == switcher.make,
               choice.isAvailable(buttons: switcherButtons,
-                                 program: tally.isReceiving() ? Set(tally.programInputs) : []) else { return }
+                                 program: workspaceOutput.displayed(real: real, rehearsal: rehearsal)) else { return }
+        guard rehearsal || link != nil else {
+            switcherMessage = "Set up the switcher’s address in Setup before taking a shot."
+            return
+        }
+        guard workspaceOutput.begin(choice, now: ProcessInfo.processInfo.systemUptime, frames: mixFrames) else { return }
         take(choice.button.source)
     }
 
@@ -1181,7 +1200,12 @@ final class AppModel {
                 if self.link === link { onSent() }
             } catch {
                 let message = await link.lastError ?? "Couldn't reach the switcher."
-                if self.link === link { switcherMessage = message }
+                if self.link === link {
+                    switcherMessage = message
+                    if case .take? = actions.first {
+                        workspaceOutput.fail("Take failed. Check the switcher before trying again.")
+                    }
+                }
             }
         }
     }
@@ -1611,7 +1635,7 @@ final class AppModel {
     }
 
     var canArmAuto: Bool {
-        settings.switcher.autoSwitchModes.contains(mode) && !rehearsal && !recoveryNeeded && tallyIsReceiving
+        !workspaceOutput.blocked && settings.switcher.autoSwitchModes.contains(mode) && !rehearsal && !recoveryNeeded && tallyIsReceiving
             && learnSession?.kind != .service
             && programCameraCount == 1 && link != nil
     }
@@ -1623,6 +1647,7 @@ final class AppModel {
     }
 
     func setRehearsal(_ enabled: Bool) {
+        if enabled != rehearsal { workspaceOutput = WorkspaceOutput() }
         rehearsal = enabled
         pendingLyricsKey = nil
         cancelKeyRepair()
@@ -1746,8 +1771,6 @@ final class AppModel {
 
     // MARK: - Service cues
 
-    var completedCues: Set<UUID> { cueProgress.completed }
-
     var nextCue: ServiceCue? { cueProgress.next(in: settings.cues) }
 
     func setCues(_ cues: [ServiceCue]) {
@@ -1763,8 +1786,9 @@ final class AppModel {
         record("Planning Center service plan imported")
     }
 
-    func advanceCue(skip: Bool = false) {
-        guard let cue = nextCue else { return }
+    /// A linked slide can advance the plan between showing a button and pressing it.
+    func advanceCue(skip: Bool = false, expected: ServiceCue? = nil) {
+        guard let cue = nextCue, expected == nil || cue == expected else { return }
         let destination = cue.mode ?? mode
         if !skip, let shot = cue.shot {
             guard destination != .manual, rehearsal || (!recoveryPreparing && canPrepare(shot)) else {
@@ -1783,11 +1807,13 @@ final class AppModel {
             applyMode()
         }
         cueProblem = nil
-        cueProgress.advance(cue.id)
+        if !skip { cueStartedAt = Date() }
+        cueProgress.advance(cue.id, skip: skip)
         record(skip ? "Skipped “\(cue.title)”" : "Ran “\(cue.title)”")
     }
 
     func resetCues() {
+        cueStartedAt = nil
         cueProgress.reset()
         cueProblem = nil
         cueChanges.reset()

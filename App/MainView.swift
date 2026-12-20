@@ -18,6 +18,7 @@ struct MainView: View {
     /// The camera whose page is open, or empty for all cameras.
     @SceneStorage("bigCamera") private var bigCameraRaw = ""
     @SceneStorage("operatorWorkspace") private var workspace = OperatorWorkspace.guide
+    @SceneStorage("showCameraConsole") private var console = false
     @State private var confirmInstall = false
 
     private var bigCamera: Binding<UUID?> {
@@ -32,7 +33,7 @@ struct MainView: View {
     private func applyTestBigCamera() {
         guard let n = ProcessInfo.processInfo.environment["SPOTTER_TEST_BIG"].flatMap(Int.init),
               model.settings.cameras.indices.contains(n - 1) else { return }
-        workspace = .cameras
+        console = true
         bigCameraRaw = model.settings.cameras[n - 1].id.uuidString
     }
 
@@ -41,12 +42,12 @@ struct MainView: View {
             let compact = geo.size.height < 800 || geo.size.width < 1100
             VStack(spacing: 0) {
                 header(compact: compact, narrow: geo.size.width < 1000)
-                if workspace == .cameras {
+                if console {
                     ModeBar(compact: compact).padding(.horizontal, 20).padding(.bottom, 8)
                 }
                 ServiceControls().padding(.horizontal, 20).padding(.bottom, 4)
                 RecordingBar().padding(.horizontal, 20).padding(.bottom, 8)
-                if workspace == .cameras {
+                if console {
                     CameraArea(bigCamera: bigCamera)
                         .padding(.horizontal, 20)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -55,7 +56,6 @@ struct MainView: View {
                     }
                 } else {
                     OperatorDesk(guide: workspace == .guide)
-                        .id(workspace)
                         .padding(.horizontal, 16)
                 }
             }
@@ -75,9 +75,13 @@ struct MainView: View {
         }
         .background {
             // Esc goes back to showing every camera the same size.
-            Button("") { bigCamera.wrappedValue = nil }
-                .keyboardShortcut(.cancelAction)
-                .opacity(0)
+            if console {
+                Button("") {
+                    if bigCamera.wrappedValue == nil { console = false }
+                    else { bigCamera.wrappedValue = nil }
+                }
+                .keyboardShortcut(.cancelAction).opacity(0)
+            }
         }
     }
 
@@ -87,18 +91,30 @@ struct MainView: View {
                 .font(.system(size: compact ? 18 : 22, weight: .bold, design: .rounded))
                 .fixedSize()
                 .padding(.leading, 66) // room for the window's close/minimise buttons
-            Picker("Workspace", selection: $workspace) {
-                ForEach(OperatorWorkspace.allCases, id: \.self) { item in
-                    Text(item.rawValue).tag(item)
+            if console {
+                Button { console = false } label: {
+                    Label(workspace.rawValue, systemImage: "chevron.left")
                 }
+                if model.settings.cameras.count > 1 {
+                    viewPicker.pickerStyle(.menu).frame(maxWidth: 160)
+                }
+            } else {
+                Picker("Workspace", selection: $workspace) {
+                    ForEach(OperatorWorkspace.allCases, id: \.self) { item in
+                        Text(item.rawValue).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Button { console = true } label: {
+                    Label("Cameras", systemImage: "square.grid.2x2")
+                }.help("All cameras, direct switching and hardware controls")
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Text(model.mode.explanation)
-                .font(.callout)
-                .foregroundStyle(Palette.muted)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .layoutPriority(-1)
+            if !narrow {
+                ViewThatFits(in: .horizontal) {
+                    Text(model.mode.explanation).fixedSize()
+                    EmptyView()
+                }.font(.callout).foregroundStyle(Palette.muted).layoutPriority(-1)
+            }
             Spacer(minLength: 8)
             if let pp = model.proPresenterStatus {
                 Label(pp, systemImage: "play.rectangle")
@@ -128,9 +144,6 @@ struct MainView: View {
                     } message: {
                         Text("Spotter closes, updates and opens again by itself in about 10 seconds. Cameras hold still meanwhile, and phones reconnect on their own.")
                     }
-            }
-            if workspace == .cameras && model.settings.cameras.count > 1 {
-                viewPicker.pickerStyle(.menu).frame(maxWidth: 160)
             }
             Group {
                 Button { openWindow(id: "service") } label: { Label("Service", systemImage: "checklist") }

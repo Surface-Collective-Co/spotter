@@ -3,6 +3,20 @@ import XCTest
 @testable import SpotterCore
 
 final class ServiceToolsTests: XCTestCase {
+    func testSkippingDoesNotReplaceTheLastRunCue() {
+        var progress = CueProgress()
+        let cues = ["Welcome", "Song", "Prayer"].map { ServiceCue(title: $0) }
+        progress.advance(cues[0].id)
+        progress.advance(cues[1].id, skip: true)
+        XCTAssertEqual(progress.lastRun, cues[0].id)
+        XCTAssertEqual(progress.skipped, [cues[1].id])
+        XCTAssertEqual(progress.next(in: cues), cues[2])
+        progress.reset()
+        XCTAssertNil(progress.lastRun)
+        XCTAssertTrue(progress.skipped.isEmpty)
+        XCTAssertEqual(progress.next(in: cues), cues[0])
+    }
+
     func testSlideDecodeAndSequentialCueOverride() throws {
         let payload = Data(#"{"presentation":{"presentation_id":{"name":"Sunday Sermon"},"index":4}}"#.utf8)
         let slide = try XCTUnwrap(CueSources.decodeSlide(payload))
