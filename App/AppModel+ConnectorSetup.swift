@@ -33,6 +33,8 @@ extension AppModel {
             case "change_service_settings": return try changeServiceSettingsForClaude(a)
             case "use_recorder": return try await useRecorderForClaude(a)
             case "change_recording": return try changeRecordingForClaude(a)
+            case "change_voice": return try changeVoiceForClaude(a)
+            case "try_call": return try tryCallForClaude(a)
             case "learn_the_room": return try await learnTheRoomForClaude(a)
             case "learn_mode": return try learnModeForClaude(a)
             case "get_learn_report": return try learnReportForClaude(a)

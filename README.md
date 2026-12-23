@@ -60,6 +60,10 @@ Turn on **Rehearsal** in **Service** to practice. **Program · Simulated** shows
 shot you chose in either workspace, with the actual switcher status shown separately.
 Simulated takes go in the Service timeline. Leaving rehearsal clears the simulated shot.
 
+**Director's voice:** plug a spare comms bodypack into the Mac, and Spotter follows the director's
+calls: “ready two”, “take two”, “cut to three”, “two push in”, “one go to pulpit”, “lyrics in”.
+Start with **Listen only**, which shows what it would do. See [docs/install.md](docs/install.md#following-the-directors-calls).
+
 **Cameras** opens the direct console. Its picture buttons and ⌘1–9 shortcuts can
 immediately put a source on air. Use it for hardware preview, special switcher commands,
 or a switcher without tally. Check the switcher monitor first.
@@ -78,13 +82,15 @@ or a switcher without tally. Check the switcher monitor first.
 | Blackmagic ATEM switchers, with their own recorder and stream | Not yet |
 | Blackmagic HyperDeck recorders | Not yet |
 | Blackmagic Web Presenter and Streaming Encoder | Not yet |
+| Following the director's calls on comms (any intercom with a headphone output) | Not yet |
 
 Every model, with the checks for each: [docs/compatibility.md](docs/compatibility.md).
 
 **Have one of these? [Tell us how it went](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)**
 (or [tell us about your switcher](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml)
 or [recorder](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml)
-or [Web Presenter](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml)).
+or [Web Presenter](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml)
+or [director's voice](https://github.com/Surface-Collective-Co/spotter/issues/new?template=voice-report.yml)).
 It takes about five minutes, and it's how the other boxes get ticked.
 
 ## Get it

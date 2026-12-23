@@ -235,6 +235,8 @@ public struct CompanionState: Codable, Equatable, Sendable {
     public var fixLyrics: String?
     /// Someone changed the lyrics key while lyrics were up: what to say about it.
     public var lyricsWarning: String?
+    /// While Spotter listens to the director: what it last heard and did, or what's wrong.
+    public var director: String?
 
     public init(deviceName: String, mode: String, modes: [Mode], rehearsal: Bool, switcherOn: Bool,
                 tallyReceiving: Bool, smoothTakes: Bool, switcherMessage: String?, sources: [Source], keys: [Key],
@@ -249,6 +251,7 @@ public struct CompanionState: Codable, Equatable, Sendable {
 extension CompanionState {
     public func withRecording(_ r: Recording?) -> CompanionState { var c = self; c.recording = r; return c }
     public func withLearn(_ l: Learn) -> CompanionState { var c = self; c.learn = l; return c }
+    public func withDirector(_ line: String?) -> CompanionState { var c = self; c.director = line; return c }
     public func withFixLyrics(_ title: String?, warning: String? = nil) -> CompanionState {
         var c = self
         c.fixLyrics = title

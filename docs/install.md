@@ -141,6 +141,31 @@ mode's camera job (**Play a move**, starting **when it goes live** or **right aw
 jumps a live camera back to a move's start: live, a move plays smoothly from wherever the camera
 is. Pause, the joystick or **Let Spotter drive** stop it.
 
+### Following the director's calls
+Spotter can listen to the director on comms and follow the calls. Nobody has tried this with real comms yet, so start
+with **Listen only** during a rehearsal.
+
+1. Take a spare bodypack or beltpack, put it on the director's channel, and set it to listen only, so nothing
+   from the Mac can go back on comms.
+2. Plug its headphone output into the Mac. A USB sound adapter with a line input (about $20 to $40) works best. The
+   Mac's own headphone jack works too, through a “headphone to mic” (attenuator) cable, because a headphone output is
+   far louder than a microphone input. Turn the bodypack's volume down to start.
+3. In **Setup → Director's voice**, choose that input and pick **Listen only**. macOS asks once whether Spotter may
+   listen and recognize speech: allow both. The level should reach about halfway when the director talks.
+4. Check the numbers: the director's “camera two” must be the same camera as Spotter's 2. Change any number, or add
+   a name the director uses (“pulpit”).
+5. Watch **What Spotter hears** and the line on the main window during a rehearsal. When it's right, choose **Follow calls**.
+
+What it understands: “ready two” (or standby), “take two” (or go), “cut to two”, “dissolve to two”, a plain “take”
+for what was readied, “two push in / wider / pan left / tilt up”, “one go to (saved shot)”, “two play (move)”,
+“two follow” (back to Spotter), “lyrics in / out” and “fade to black”. A call has to start what someone says, so camera
+operators' talk (“two's clear”) does nothing.
+
+What it won't do: move a camera that's live, or one someone is steering; show a camera that might show the
+congregation during the invitation; take what's already live. A spoken take turns automatic switching off for that
+part of the service. A person at the switcher can still press buttons at any time. The sound is turned into words on the
+Mac and is never recorded, saved or sent anywhere.
+
 ## Before going live
 
 Open **Service → Pre-service**. Check that each camera has live video and a recent position. Use

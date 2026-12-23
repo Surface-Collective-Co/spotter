@@ -207,11 +207,37 @@ Please use a private or unlisted test stream, with no service running.
 | 9 | Blackmagic Streaming Setup still works while Spotter is connected | Open it on a computer on the same network | ⬜ | ⬜ |
 | 10 | Streams a whole service | A rehearsal to a private stream counts too | ⬜ | ⬜ |
 
+## Comms (the director's voice)
+
+| Make | Models | Status | How | Notes |
+| --- | --- | --- | --- | --- |
+| Hollyland | Solidcom and Mars bodypacks with a headphone jack | Not tested yet | A spare bodypack's headphone out into the Mac | Into a USB sound adapter with a line input, or the Mac's jack with a “headphone to mic” cable. |
+| Any | Any intercom with a headphone or line output | Not tested yet | The same | Set the bodypack or beltpack to listen only. |
+
+Spotter turns the sound into words with macOS's own speech recognition, on the Mac. It was checked with words
+fed in as if recognized, against a pretend ATEM, but never with a real director on real comms.
+
+### Director's voice checks
+
+| # | Check | How to try it | Result |
+|---|---|---|:-:|
+| 1 | Spotter hears the director, and the level is about halfway | Setup → Director's voice, with the bodypack plugged in | ⬜ |
+| 2 | “What Spotter hears” shows the right words | In Listen only, during a rehearsal | ⬜ |
+| 3 | “ready” and “take” go to the right source | Rehearsal with no service running, in Follow calls | ⬜ |
+| 4 | “cut to” and “dissolve to” use a cut and a mix | The same | ⬜ |
+| 5 | A plain “take” takes what was readied | “Ready two”, then “take” | ⬜ |
+| 6 | Camera operators' talk does nothing | Have them talk on comms as usual during a rehearsal | ⬜ |
+| 7 | Moves (“two push in”, “one go to pulpit”) work, and a live camera stays still | Rehearsal off, no service, nobody on the joysticks | ⬜ |
+| 8 | “Lyrics in” and “lyrics out” work | With lyrics coming from ProPresenter | ⬜ |
+| 9 | It's quick enough | Compare with a person at the switcher | ⬜ |
+| 10 | Follows a whole service | Start with Listen only, then Follow calls | ⬜ |
+
 ## Sending a report
 
 [Fill in a switcher report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=switcher-report.yml) for a switcher, or
 [a recorder report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=recorder-report.yml) for a HyperDeck, or
-[a streaming report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml) for a Web Presenter or Streaming Encoder.
+[a streaming report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=streaming-report.yml) for a Web Presenter or Streaming Encoder, or
+[a voice report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=voice-report.yml) for following the director's calls.
 
 [Fill in a camera report](https://github.com/Surface-Collective-Co/spotter/issues/new?template=camera-report.yml)
 (it needs a free GitHub account). Try things with nobody using the camera, because Spotter may start

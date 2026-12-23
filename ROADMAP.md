@@ -39,6 +39,7 @@ state and switcher. Changing workspace must never send a command or reset the pl
 - **Recovery.** Choose a wide shot per mode. Fresh video and a matching position verify it for a volunteer's take.
 - **Director.** See why a shot was recommended and how long it has been stable. Record proposed takes in rehearsal, set the minimum hold, and arm worship switching for the current session.
 - **Speaker continuity.** Reacquire a selected speaker with local appearance matching and a calibrated stage area. Rehearse with similar clothing, crossings and temporary occlusion.
+- **Director's voice.** Follow the director's calls on comms (ready, take, cut, dissolve, camera moves, lyrics). Try Listen only with a real director and comms, then Follow calls in a rehearsal.
 - **Run of show.** Import a Planning Center plan or link cue rows to ProPresenter slides. Run or skip the next cue from the main window. Verify provider setup with real service data.
 
 ## Shots and Moves

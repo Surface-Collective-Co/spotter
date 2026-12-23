@@ -1,0 +1,65 @@
+name: Voice report
+description: Tell us how Spotter followed your director's calls on comms, good or bad. About ten minutes.
+title: "Voice report: "
+labels: ["voice report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! This is how other churches learn what works. Even one or two checks help.
+
+        Try things **with no service running** first, and start with **Listen only**.
+        This report is **public**, so please leave out passwords, network addresses, church names, people's names and pictures of people.
+  - type: input
+    id: comms
+    attributes:
+      label: Your comms
+      placeholder: for example Hollyland Solidcom C1 Pro
+    validations:
+      required: true
+  - type: input
+    id: cable
+    attributes:
+      label: How it's plugged into the Mac
+      placeholder: for example a USB sound adapter, or the headphone jack with a headphone to mic cable
+  - type: input
+    id: spotter
+    attributes:
+      label: Spotter version
+      description: In Spotter, Setup → Help.
+      placeholder: for example 0.25.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      description: Tick what you tried and saw working.
+      options:
+        - label: "1. Spotter hears the director, and the level is about halfway (Setup → Director's voice, with the bodypack plugged in)"
+        - label: "2. “What Spotter hears” shows the right words (In Listen only, during a rehearsal)"
+        - label: "3. “ready” and “take” go to the right source (Rehearsal with no service running, in Follow calls)"
+        - label: "4. “cut to” and “dissolve to” use a cut and a mix (The same)"
+        - label: "5. A plain “take” takes what was readied (“Ready two”, then “take”)"
+        - label: "6. Camera operators' talk does nothing (Have them talk on comms as usual during a rehearsal)"
+        - label: "7. Moves (“two push in”, “one go to pulpit”) work, and a live camera stays still (Rehearsal off, no service, nobody on the joysticks)"
+        - label: "8. “Lyrics in” and “lyrics out” work (With lyrics coming from ProPresenter)"
+        - label: "9. It's quick enough (Compare with a person at the switcher)"
+        - label: "10. Follows a whole service (Start with Listen only, then Follow calls)"
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt wrong?
+      description: Give the check's number if you can, and the words Spotter showed. For example "3, it heard 'take to' and took camera 2 when I said 'take three'".
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else? (optional)
+      description: Words your director uses that Spotter didn't understand.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no passwords, network addresses, church names, people's names or pictures of people in this report.
+          required: true

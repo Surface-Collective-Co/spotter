@@ -359,6 +359,44 @@ public enum ConnectorEdits {
         return said
     }
 
+    /// Listening to the director: on, listen only or off, and what the director calls each source.
+    /// The sound input is chosen by name on the Mac's side, which knows what's plugged in.
+    public static func voice(_ v: inout VoiceConfig, _ a: ToolArgs, sources: [VoiceSource]) throws -> [String] {
+        var n = v
+        var said: [String] = []
+        if let m = a.string("mode") {
+            let map: [String: VoiceMode] = ["off": .off, "listen_only": .listen, "follow_calls": .follow]
+            guard let mode = map[m] else { throw EditProblem("mode must be off, listen_only or follow_calls.") }
+            n.mode = mode
+            said.append(mode == .off ? "not listening to the director" : mode == .listen ? "listening only, doing nothing" : "following the director's calls")
+        }
+        if a.has("calls") {
+            guard let list = a.objects("calls") else { throw EditProblem("Send calls as a list.") }
+            for item in list {
+                guard let name = item.string("source"),
+                      let s = sources.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+                    throw EditProblem("Each call needs a source, one of: " + sources.map(\.name).joined(separator: ", ") + ".")
+                }
+                var call = n.call(for: s.id)
+                if item.has("number") {
+                    if item.isNone("number") || item.int("number") == 0 { call.number = nil }
+                    else if let num = try ranged(item, "number", 1...99, "number") {
+                        if let other = sources.first(where: { $0.id != s.id && n.call(for: $0.id).number == num }) {
+                            throw EditProblem("\(other.name) is already number \(num).")
+                        }
+                        call.number = num
+                    }
+                }
+                if let also = item.string("also_called") { call.name = also }
+                n.setCall(call, for: s.id)
+                said.append("\(s.name): " + [call.number.map { "number \($0)" } ?? "numbered by its place", call.name.isEmpty ? nil : "also “\(call.name)”"]
+                    .compactMap { $0 }.joined(separator: ", "))
+            }
+        }
+        v = n
+        return said
+    }
+
     public static func remoteControl(_ r: inout RemoteControlConfig, _ a: ToolArgs) throws -> [String] {
         var n = r
         var said: [String] = []

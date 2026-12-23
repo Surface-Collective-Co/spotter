@@ -64,6 +64,19 @@ turns it into what that make understands. Both feed the same `TallyBoard`.
 - `RecordingWatch` (pure, unit-tested) decides every warning. Nothing in Spotter starts or stops a recording or stream
   unless a person asked for it.
 
+## Director's voice
+- `VoiceInput` listens to one chosen input with `AVCaptureSession` (the Mac's own sound settings stay as they are, which
+  matters next to Dante Virtual Soundcard) and feeds `SFSpeechRecognizer` with `requiresOnDeviceRecognition`. Sound never
+  leaves the Mac and is never stored. Each stretch of listening is started afresh at a pause.
+- `CallParser` (pure) turns words into a `DirectorCall`: numbers as words, digits or soundalikes (“to”, “for”), names,
+  and saved shot and move names. `CallListener` (pure) follows the recognizer's growing guess and hands out each call
+  once: a call must start a phrase, waits 0.25 s for the words to settle, or 0.8 s when more words could change it
+  (“cut to…”).
+- `AppModel.followCall` does it only through the app's own paths (`takeFromWorkspace`, `preview`, `nudge`, `setKey`),
+  so tally confirmation, rehearsal and the invitation rule all apply. `VoiceSafety` decides camera moves.
+- Testing without a microphone: `SPOTTER_VOICE_SCRIPT=file` plays “seconds: words” lines as if recognized;
+  `SPOTTER_VOICE_FILE=sound.aiff` plays a sound file through the real recognizer (it asks for the speech permission once).
+
 ## Blackmagic ATEM
 - UDP 9910, the protocol ATEM Software Control uses. Blackmagic doesn't publish it; layouts follow the MIT-licensed
   atem-connection library. `AtemTests` decodes recordings of real switchers (`Tests/SpotterCoreTests/AtemRecordings`).

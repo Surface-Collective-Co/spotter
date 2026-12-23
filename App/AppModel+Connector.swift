@@ -334,6 +334,7 @@ extension AppModel {
             "automatic_switching_armed": autoArmed,
             "switcher_settings": switcherSettings(),
             "recording": recordingInfo(),
+            "director_voice": voiceInfo(),
             "cue_list": settings.cues.map(cueInfo),
             "next_cue": nextCue?.title ?? NSNull(),
             "cues_follow_propresenter": cueFollowing,

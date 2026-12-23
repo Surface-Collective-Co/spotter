@@ -35,6 +35,10 @@
 	<string></string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Spotter talks to the church's PTZ cameras and video switcher on the local network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Spotter listens to the director's comms (a bodypack plugged into this Mac) to follow calls like “ready two” and “take two”. The sound stays on this Mac and is never recorded.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Spotter turns the director's calls into words on this Mac, so it can follow them. Nothing is sent away or saved.</string>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>
 	<key>SUAutomaticallyUpdate</key>
