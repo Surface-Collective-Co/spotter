@@ -290,6 +290,13 @@ final class AppModel {
     var voiceStagedID: UUID?
     var voiceStageCount = 0
     @ObservationIgnored var voiceHeardStretches: [Int] = []
+    /// Events from an input that's since been stopped are ignored.
+    @ObservationIgnored var voiceGeneration = 0
+    /// Called switcher work, one after another in the order called.
+    @ObservationIgnored var voiceWork: Task<Void, Never>?
+    /// Sources a spoken take is on its way to.
+    @ObservationIgnored var voiceQueuedTakes: [UUID] = []
+    @ObservationIgnored var voiceFadedAt: Double?
     /// No sound from the input for a while.
     var voiceQuiet = false
     private var tally: TallyBoard { onAir.tally }

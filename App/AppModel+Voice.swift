@@ -7,7 +7,8 @@ extension AppModel {
 
     func updateVoice(_ v: VoiceConfig) {
         guard v != settings.voice else { return }
-        let restart = v.mode != settings.voice.mode || v.inputID != settings.voice.inputID
+        // Listen only ↔ Follow calls needs no new start: only off ↔ on, or another input.
+        let restart = (v.mode == .off) != (settings.voice.mode == .off) || v.inputID != settings.voice.inputID
         changeSettings { $0.voice = v }
         if restart { restartVoice() } else { voiceInput?.updateHints(voiceVocabulary.hints) }
     }
@@ -38,6 +39,7 @@ extension AppModel {
     func restartVoice() {
         voiceInput?.stop()
         voiceInput = nil
+        voiceGeneration += 1
         voiceListeners = [:]
         voiceListening = false
         voiceQuiet = false
@@ -53,8 +55,12 @@ extension AppModel {
             voiceProblem = "Choose the sound input the comms bodypack is plugged into."
             return
         }
+        let generation = voiceGeneration
         let input = VoiceInput { [weak self] event in
-            Task { @MainActor in self?.handleVoice(event) }
+            Task { @MainActor in
+                guard let self, self.voiceGeneration == generation else { return }
+                self.handleVoice(event)
+            }
         }
         voiceInput = input
         let deviceID = voice.inputID
@@ -99,6 +105,7 @@ extension AppModel {
             // The meter needs only a few changes a second.
             if now - voiceLevelShownAt > 0.15 { voiceLevel = level; voiceLevelShownAt = now }
         case let .heard(stretch, text, isFinal):
+            guard voice.mode != .off else { return }
             showHeard(text, stretch: stretch)
             var listener = voiceListeners[stretch] ?? CallListener()
             let calls = listener.hear(text, isFinal: isFinal, now: now, voiceVocabulary)
@@ -117,16 +124,19 @@ extension AppModel {
             return (t, parts[1].trimmingCharacters(in: .whitespaces))
         }
         handleVoice(.listening)
+        let generation = voiceGeneration
         Task {
             let start = now
             for (stretch, (at, text)) in lines.enumerated() {
                 try? await Task.sleep(for: .seconds(max(0, at - (now - start))))
                 let words = text.split(separator: " ")
                 for n in 1...max(1, words.count) {
+                    guard voiceGeneration == generation else { return }
                     handleVoice(.heard(stretch: stretch + 1, text: words.prefix(n).joined(separator: " "), isFinal: false))
                     try? await Task.sleep(for: .milliseconds(150))
                 }
                 try? await Task.sleep(for: .milliseconds(1200))
+                guard voiceGeneration == generation else { return }
                 handleVoice(.heard(stretch: stretch + 1, text: text, isFinal: true))
             }
             voiceLog("voice script done")
@@ -192,6 +202,8 @@ extension AppModel {
             if following {
                 run()
                 voiceLastAction = "\(words): \(past)."
+                // The timeline is saved, so it keeps what was done, never the words heard.
+                record("The director's call: \(past)")
             } else {
                 voiceLastAction = "\(words): would \(future) (Listen only)."
                 // Keep track of what's readied anyway, so a later “take” reads true.
@@ -202,7 +214,6 @@ extension AppModel {
                 }
             }
         }
-        if following, let line = voiceLastAction { record("Director: " + line) }
         if voiceTestFile != nil || ProcessInfo.processInfo.environment["SPOTTER_VOICE_SCRIPT"] != nil { voiceLog("voice call: \(voiceLastAction ?? "")") }
     }
 
@@ -232,7 +243,7 @@ extension AppModel {
                 voiceReadied = ReadiedSource(id: id, transition: transition, at: now)
                 voiceStagedID = id
                 voiceStageCount += 1
-                preview(s.source)
+                queueSwitcher("ready \(s.name)") { [self] in preview(s.source) }
             }
 
         case let .take(id, transition):
@@ -249,13 +260,18 @@ extension AppModel {
             return .act(past: "took \(s.name)\(how)\(off)", future: "take \(s.name)\(how)") { [self] in
                 voiceReadied = nil
                 _ = disarmForDirector()
-                Task { await voiceTake(s, mix: chosen.map { $0 == .mix }) }
+                voiceQueuedTakes.append(s.id)
+                queueSwitcher("take \(s.name)", done: { [self] in
+                    if let i = voiceQueuedTakes.firstIndex(of: s.id) { voiceQueuedTakes.remove(at: i) }
+                }) { [self] in voiceTake(s, mix: chosen.map { $0 == .mix }) }
             }
 
         case let .nudge(id, direction):
             if let refusal = moveRefusal(id) { return .refuse(refusal) }
             let name = camera(id)?.name ?? "the camera"
-            return .act(past: "\(direction.pastWords) \(name)", future: "\(direction.words) \(name)") { [self] in
+            let number = source(id).map { "\($0.number)" } ?? name
+            return .act(past: "\(direction.pastWords) \(name), and Spotter holds it there until “\(number) follow”",
+                        future: "\(direction.words) \(name)") { [self] in
                 let (pan, tilt, zoom): (Double, Double, Double) = switch direction {
                 case .zoomIn: (0, 0, 0.4)
                 case .zoomOut: (0, 0, -0.4)
@@ -297,12 +313,17 @@ extension AppModel {
             let name = voiceVocabulary.keys.first { $0.number == number }?.name ?? "Key \(number)"
             let what = on ? "put \(name) on" : "took \(name) off"
             return .act(past: what, future: on ? "put \(name) on" : "take \(name) off") { [self] in
-                setKey(number, show: on)
+                queueSwitcher(on ? "put \(name) on" : "take \(name) off") { [self] in setKey(number, show: on) }
             }
 
         case .fadeToBlack:
             guard switcher.enabled else { return .refuse("the switcher isn't set up in Spotter.") }
-            return .act(past: "pressed Fade to black", future: "press Fade to black") { [self] in fadeToBlack() }
+            // Fade to black is an on/off switch: a second call straight after would bring the picture back.
+            if let at = voiceFadedAt, now - at < 15 { return .refuse("it already faded to black a moment ago.") }
+            return .act(past: "pressed Fade to black", future: "press Fade to black") { [self] in
+                voiceFadedAt = now
+                queueSwitcher("fade to black") { [self] in fadeToBlack() }
+            }
         }
     }
 
@@ -313,29 +334,49 @@ extension AppModel {
         let input = cam.switcherInput
         return VoiceSafety.refusal(.init(
             cameraName: cam.name, turns: cam.turns, isPractice: cam.kind == .practice,
-            isLive: (input.map { onAir.isOnProgram($0) } ?? false) || snap?.onAir == true,
+            isLive: (input.map { onAir.isOnProgram($0) || onAir.protects($0) } ?? false) || snap?.onAir == true
+                || voiceQueuedTakes.contains(id)
+                || (input != nil && workspaceOutput.pending.map { switcher.make.tallyNumber($0.choice.button.source) == input } == true),
             rehearsal: rehearsal, handsOff: mode == .manual,
             joystickActive: snap?.manualControl ?? false, phoneSteering: nudgeWatch.steering.contains(id),
             switcherLost: switcherLost,
             controlProblem: snap == nil ? "it isn't connected" : snap?.controlProblem))
     }
 
-    /// Takes a source the director called. Waits a moment if the switcher is busy (a lyrics fade,
-    /// or the last take not yet confirmed), instead of dropping the call.
-    private func voiceTake(_ s: VoiceSource, mix: Bool?) async {
-        let giveUp = now + 3
-        while isSendingSwitcherCommand || workspaceOutput.pending != nil {
-            guard now < giveUp else {
-                voiceLastAction = "Couldn't take \(s.name): the switcher stayed busy. Take it by hand."
-                return
+    /// Runs called switcher work after what was called before it, once the switcher is free (a lyrics
+    /// fade, or the last take not yet confirmed), so nothing said in one breath is dropped or reordered.
+    func queueSwitcher(_ what: String, done: (@MainActor () -> Void)? = nil, _ work: @escaping @MainActor () -> Void) {
+        let previous = voiceWork
+        voiceWork = Task { [self] in
+            await previous?.value
+            defer { done?() }
+            let giveUp = now + 3
+            while isSendingSwitcherCommand || workspaceOutput.pending != nil {
+                guard now < giveUp else {
+                    voiceLastAction = "Couldn't \(what): the switcher stayed busy. Do it by hand."
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(40))
             }
-            try? await Task.sleep(for: .milliseconds(40))
+            work()
+            // Let the command go out before the next one is looked at.
+            try? await Task.sleep(for: .milliseconds(60))
         }
+    }
+
+    /// Takes a source the director called, once the switcher is free.
+    private func voiceTake(_ s: VoiceSource, mix: Bool?) {
         guard !isLive(s) else { return }
+        // The moment may have changed while it waited.
+        if !rehearsal, let concern = invitationConcern(for: s.source) {
+            voiceLastAction = "Didn't take \(s.name): \(concern)"
+            return
+        }
         voiceStagedID = nil
         voiceStageCount += 1
         let button = SwitcherButtonConfig(id: s.id, name: s.name, source: s.source)
-        if rehearsal || tallyIsReceiving {
+        // A key (lyrics) also shows on Program in tally, and then a take can't be confirmed: take it directly.
+        if rehearsal || (tallyIsReceiving && deskProgram.count == 1) {
             let choice = WorkspaceTake(button: button, program: deskProgram, mode: mode, rehearsal: rehearsal,
                                        make: switcher.make, mix: mix ?? switcher.smoothTakes)
             if !takeFromWorkspace(choice, byVoice: true) {

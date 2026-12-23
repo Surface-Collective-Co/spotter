@@ -100,11 +100,10 @@ public struct VoiceSource: Equatable, Sendable {
     }
 
     /// The sources the director can call, in the switcher strip's order. A number someone chose wins;
-    /// the rest are numbered by their place in the list, skipping numbers already taken.
+    /// the rest are numbered by their place in the list, or the next free number after it.
     public static func list(buttons: [SwitcherButtonConfig], cameras: [CameraConfig], voice: VoiceConfig) -> [VoiceSource] {
         let chosen = Set(buttons.compactMap { voice.call(for: $0.id).number })
         var taken = Set<Int>()
-        var next = 1
         var result: [VoiceSource] = []
         for (index, button) in buttons.enumerated() {
             let call = voice.call(for: button.id)
@@ -112,11 +111,10 @@ public struct VoiceSource: Equatable, Sendable {
             if let n = call.number, !taken.contains(n) {
                 number = n
             } else {
-                number = max(next, index + 1)
+                number = index + 1
                 while chosen.contains(number) || taken.contains(number) { number += 1 }
             }
             taken.insert(number)
-            next = max(next, number + 1)
             let camera = cameras.first { $0.id == button.id }
             var names = [button.name]
             let own = call.name.trimmingCharacters(in: .whitespaces)

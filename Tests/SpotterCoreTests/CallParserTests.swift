@@ -109,7 +109,7 @@ final class CallParserTests: XCTestCase {
     }
 
     func testChatterDoesNothing() {
-        for text in ["two's clear", "two clear", "camera two is ready", "two ready", "take your time",
+        for text in ["take it easy", "take it from the top", "take that back", "cut it out", "dissolve it slowly", "two's clear", "two clear", "camera two is ready", "two ready", "take your time",
                      "go ahead", "I'll take two of those", "we're going to go long", "great job everyone",
                      "can you hear me", "lyrics are wrong", "ready when you are", "standing by", "side looks good",
                      "the pastor is going to take a minute", "fade the music", "two"] {
@@ -204,6 +204,50 @@ final class CallListenerTests: XCTestCase {
         XCTAssertEqual(l.tick(now: 2.9, vocab).map(\.call), [.take(nil, nil)])
     }
 
+    /// The recognizer's guess grows a word at a time; a call must survive every in-between guess.
+    func heardWordByWord(_ text: String, _ vocab: CallVocabulary) -> [DirectorCall] {
+        var l = CallListener()
+        var t = 0.0
+        var calls: [DirectorCall] = []
+        let words = text.split(separator: " ")
+        for n in 1...words.count {
+            calls += l.hear(words.prefix(n).joined(separator: " "), now: t, vocab).map(\.call)
+            t += 0.15
+            calls += l.tick(now: t, vocab).map(\.call)
+        }
+        calls += l.tick(now: t + 3, vocab).map(\.call)
+        return calls
+    }
+
+    func testCallsSurviveGrowingGuesses() {
+        let shot = UUID(), move = UUID()
+        var v = vocab
+        v.sources[0].shots = [.init(id: shot, name: "Pulpit wide")]
+        v.sources[0].moves = [.init(id: move, name: "Slow push")]
+        v.keys = [VoiceKey(name: "Lyrics", number: 1)]
+        let cases: [(String, [DirectorCall])] = [
+            ("two pan left", [.nudge(two, .panLeft)]), ("two go wider", [.nudge(two, .zoomOut)]),
+            ("2 tilt up", [.nudge(two, .tiltUp)]), ("2 zoom in", [.nudge(two, .zoomIn)]),
+            ("two a little tighter", [.nudge(two, .zoomIn)]), ("two back to spotter", [.resume(two)]),
+            ("one go to pulpit wide", [.shot(one, shot)]), ("one to pulpit wide", [.shot(one, shot)]),
+            ("one play slow push", [.move(one, move)]), ("ready two", [.ready(two, nil)]),
+            ("take three", [.take(three, nil)]), ("cut to two", [.take(two, .cut)]),
+            ("lyrics in", [.key(1, on: true)]), ("fade to black", [.fadeToBlack]),
+            ("take it easy", []), ("two is clear", []),
+        ]
+        for (text, expected) in cases {
+            XCTAssertEqual(heardWordByWord(text, v), expected, text)
+        }
+    }
+
+    func testCutToBlackAfterAPause() {
+        var l = CallListener()
+        XCTAssertEqual(l.hear("cut to", now: 0, vocab), [])
+        XCTAssertEqual(l.tick(now: 1.0, vocab), [], "“cut to…” waits longer, it may be “cut to black”")
+        XCTAssertEqual(l.hear("cut to black", now: 1.1, vocab), [])
+        XCTAssertEqual(l.tick(now: 1.5, vocab).map(\.call), [.fadeToBlack])
+    }
+
     func testHeardWordsAreKept() {
         var l = CallListener()
         XCTAssertEqual(l.hear("okay take two", isFinal: true, now: 0, vocab).map(\.words), ["okay take 2"])
@@ -236,6 +280,9 @@ final class VoiceSettingsTests: XCTestCase {
         XCTAssertEqual(list[2].spokenNames, ["Pulpit", "C"])
         voice.setCall(VoiceCallName(), for: c.id)
         XCTAssertTrue(voice.calls.isEmpty, "back to the default leaves nothing stored")
+        voice.setCall(VoiceCallName(number: 5), for: a.id)
+        XCTAssertEqual(VoiceSource.list(buttons: [a, b, c], cameras: [], voice: voice).map(\.number), [5, 2, 3],
+                       "the others keep their places")
     }
 
     func testOnlyCamerasSpotterRunsHaveShots() {

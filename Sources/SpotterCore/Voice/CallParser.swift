@@ -69,8 +69,9 @@ public enum CallParse: Equatable, Sendable {
     /// Could become one with more words.
     case incomplete
     /// A call, using this many words. `waitForQuiet`: more words could still change it
-    /// ("cut to…" may be "cut to three"), so act only once the director has paused.
-    case call(DirectorCall, words: Int, waitForQuiet: Bool)
+    /// ("take…" may be "take three"), so act only once the director has paused. `long`: a pause
+    /// longer still, for a call that's only a guess at what was said ("cut to…" read as "cut two").
+    case call(DirectorCall, words: Int, waitForQuiet: Bool, long: Bool = false)
 }
 
 /// Reads the director's words. Pure: words in, call out.
@@ -140,13 +141,17 @@ public enum CallParser {
         if let transition = takeWord(w) {
             var j = i + 1
             guard j < words.count else { return done(.take(nil, transition), j, true) }
-            if words[j] == "it" || words[j] == "that" || words[j] == "this" { return done(.take(nil, transition), j + 1, true) }
+            // "take it", but not "take it easy" or "take that back".
+            if words[j] == "it" || words[j] == "that" || words[j] == "this" {
+                guard j + 1 < words.count else { return done(.take(nil, transition), j + 1, true) }
+                return startsCall(words, j + 1, vocab) ? done(.take(nil, transition), j + 1, false) : .none
+            }
             // "dissolve to two", "go to pulpit": the "to" is only a "to" when more follows.
             if words[j] == "to" || words[j] == "on" {
                 guard j + 1 < words.count else {
                     if words[j] == "on" { return .incomplete }
                     // "cut to" might still be "cut to three", or it may be what the recognizer made of "cut two".
-                    return sourceWithNumber(2, vocab).map { done(.take($0.id, transition), j + 1, true) } ?? .incomplete
+                    return sourceWithNumber(2, vocab).map { .call(.take($0.id, transition), words: j + 1 - start, waitForQuiet: true, long: true) } ?? .incomplete
                 }
                 if isSourceStart(words, j + 1, vocab) { j += 1 }
             }
@@ -176,9 +181,18 @@ public enum CallParser {
         case .none, .unknown: return .none
         case .incomplete: return .incomplete
         case let .found(s, end, _):
-            return cameraCall(s, words, end, vocab).map { call, used, wait in done(call, used, wait) }
-                ?? (end >= words.count ? .incomplete : .none)
+            switch cameraCall(s, words, end) {
+            case .none: return .none
+            case .incomplete: return .incomplete
+            case let .call(call, used, wait, _): return done(call, used, wait)
+            }
         }
+    }
+
+    /// Whether another call starts at `i` ("take it, ready three").
+    static func startsCall(_ words: [String], _ i: Int, _ vocab: CallVocabulary) -> Bool {
+        guard let w = word(words, i) else { return false }
+        return ["ready", "standby", "stand", "take", "go", "cut", "dissolve", "mix", "fade"].contains(w)
     }
 
     private static func transitionWord(_ w: String) -> DirectorCall.Transition? {
@@ -281,33 +295,52 @@ public enum CallParser {
     ]
     static let resumes: [[String]] = [["follow"], ["back", "to", "spotter"], ["auto"], ["spotter", "drive"], ["let", "spotter", "drive"]]
 
-    /// What a named camera should do. nil = nothing it understands.
-    private static func cameraCall(_ s: VoiceSource, _ words: [String], _ start: Int, _ vocab: CallVocabulary)
-        -> (DirectorCall, Int, Bool)? {
+    /// What a named camera should do. `end` in the call is where its words stop.
+    /// `.incomplete` while the words stop partway through something it could become ("two pan…").
+    private static func cameraCall(_ s: VoiceSource, _ words: [String], _ start: Int) -> CallParse {
         var i = start
         while let w = word(words, i), fillers.contains(w) || w == "go" && word(words, i + 1) == "to" { i += 1 }
-        // "go to pulpit" (the "go" was skipped above), "to pulpit", "play push in".
-        if word(words, i) == "to" || word(words, i) == "play" {
-            let playing = word(words, i) == "play"
+        guard let w = word(words, i) else { return .incomplete }
+        // "go to pulpit" (the "go" was skipped above), "to pulpit", "play slow push".
+        if w == "to" || w == "play" {
+            let playing = w == "play"
             let items = playing ? s.moves : s.shots
+            guard i + 1 < words.count else { return items.isEmpty ? .none : .incomplete }
             var best: (VoiceSource.Named, Int)?
+            var couldGrow = false
             for item in items {
-                if case .full(let end) = match(Self.words(item.name), words, i + 1), end > (best?.1 ?? 0) { best = (item, end) }
+                switch match(Self.words(item.name), words, i + 1) {
+                case .none: break
+                case .partial: couldGrow = true
+                case .full(let end): if end > (best?.1 ?? 0) { best = (item, end) }
+                }
             }
-            if let best { return (playing ? .move(s.id, best.0.id) : .shot(s.id, best.0.id), best.1, false) }
-            return nil
+            if let best {
+                let call: DirectorCall = playing ? .move(s.id, best.0.id) : .shot(s.id, best.0.id)
+                return .call(call, words: best.1, waitForQuiet: couldGrow && best.1 >= words.count)
+            }
+            return couldGrow ? .incomplete : .none
         }
         var best: (DirectorCall.Nudge, Int)?
+        var couldGrow = false
         for (phrase, nudge) in nudges {
-            if case .full(let end) = match(phrase, words, i), end > (best?.1 ?? 0) { best = (nudge, end) }
-        }
-        if let best {
-            // "push" alone could still be "push in"; either way it's the same nudge.
-            return (.nudge(s.id, best.0), best.1, false)
+            switch match(phrase, words, i) {
+            case .none: break
+            case .partial: couldGrow = true
+            case .full(let end): if end > (best?.1 ?? 0) { best = (nudge, end) }
+            }
         }
         for phrase in resumes {
-            if case .full(let end) = match(phrase, words, i) { return (.resume(s.id), end, false) }
+            switch match(phrase, words, i) {
+            case .none: break
+            case .partial: couldGrow = true
+            case .full(let end): return .call(.resume(s.id), words: end, waitForQuiet: false)
+            }
         }
-        return nil
+        // "push" alone could still become "push in"; either way it's the same nudge.
+        if let best { return .call(.nudge(s.id, best.0), words: best.1, waitForQuiet: false) }
+        // "go" at the end may still be "go wider" or "go to…".
+        if couldGrow || (w == "go" && i + 1 >= words.count) { return .incomplete }
+        return .none
     }
 }

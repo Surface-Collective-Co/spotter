@@ -17,8 +17,10 @@ public struct CallListener: Sendable {
     public static let phraseGap = 0.7
     /// How long the words must stay the same before a call is acted on.
     public static let settle = 0.25
-    /// The same, for a call more words could still change ("cut to…").
+    /// The same, for a call more words could still change ("take…" may be "take three").
     public static let quiet = 0.8
+    /// For a call that's only a guess ("cut to…" read as "cut two"): it may yet be "cut to black".
+    public static let longQuiet = 1.5
 
     private var words: [String] = []
     private var changedAt: Double = -.infinity
@@ -70,8 +72,8 @@ public struct CallListener: Sendable {
                     continue
                 }
                 return heard
-            case let .call(call, used, waitForQuiet):
-                let needed = waitForQuiet ? Self.quiet : Self.settle
+            case let .call(call, used, waitForQuiet, long):
+                let needed = long ? Self.longQuiet : waitForQuiet ? Self.quiet : Self.settle
                 guard final || still >= needed else { return heard }
                 heard.append(HeardCall(call: call, words: words[next..<(next + used)].joined(separator: " ")))
                 next += used

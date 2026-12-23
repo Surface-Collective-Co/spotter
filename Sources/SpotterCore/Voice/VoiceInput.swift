@@ -42,6 +42,8 @@ public final class VoiceInput: NSObject, AVCaptureAudioDataOutputSampleBufferDel
     private var stretchStarted = 0.0
     private var lastLoud = 0.0
     private var lastText = ""
+    private var textChangedAt = 0.0
+    private var failing = false
     private var hints: [String] = []
     private var running = false
     private var filePlayer: Task<Void, Never>?
@@ -155,7 +157,8 @@ public final class VoiceInput: NSObject, AVCaptureAudioDataOutputSampleBufferDel
             self.queue.async {
                 if let result {
                     let text = result.bestTranscription.formattedString
-                    if mine == self.stretch { self.lastText = text }
+                    if mine == self.stretch, text != self.lastText { self.lastText = text; self.textChangedAt = self.now }
+                    if self.failing { self.failing = false; self.onEvent(.listening) }
                     self.onEvent(.heard(stretch: mine, text: text, isFinal: result.isFinal))
                 }
                 if (error != nil || result?.isFinal == true), mine == self.stretch { self.restartSoon() }
@@ -169,6 +172,11 @@ public final class VoiceInput: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         let t = now
         recentRestarts = recentRestarts.filter { t - $0 < 10 } + [t]
         let wait = recentRestarts.count > 5 ? 2.0 : 0
+        // Stopping over and over with nothing heard: something's wrong, so say so (and keep trying).
+        if recentRestarts.count > 5, lastText.isEmpty, !failing {
+            failing = true
+            onEvent(.problem("Speech recognition keeps stopping on this Mac. Check System Settings → Keyboard → Dictation, and that the sound input still works."))
+        }
         queue.asyncAfter(deadline: .now() + wait) { [self] in startStretch() }
     }
 
@@ -180,7 +188,8 @@ public final class VoiceInput: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         let quietFor = t - lastLoud
         if !lastText.isEmpty, quietFor > 1.5 {
             startStretch()
-        } else if t - stretchStarted > Self.stretchLength * 1.5 {
+        } else if t - stretchStarted > Self.stretchLength, t - textChangedAt > 1.2 {
+            // A noisy line never goes quiet: start afresh anyway, but only between words, so a call isn't split.
             startStretch()
         }
     }
