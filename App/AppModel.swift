@@ -271,6 +271,27 @@ final class AppModel {
     private(set) var pairingCode: PairingDesk.Code?
     /// The name of the phone that paired most recently, for a moment of confirmation.
     private(set) var justPaired: String?
+    // Listening to the director (AppModel+Voice.swift).
+    @ObservationIgnored var voiceInput: VoiceInput?
+    @ObservationIgnored var voiceListeners: [Int: CallListener] = [:]
+    @ObservationIgnored var voiceVocab = CallVocabulary(sources: [])
+    @ObservationIgnored var voiceLoudAt = 0.0
+    @ObservationIgnored var voiceStartedAt = 0.0
+    @ObservationIgnored var voiceLevelShownAt = 0.0
+    /// The last few things heard, live, never saved.
+    var voiceHeard: [String] = []
+    /// What Spotter last did (or would have done) about a call.
+    var voiceLastAction: String?
+    var voiceLevel: Double = -160
+    var voiceProblem: String?
+    var voiceListening = false
+    var voiceReadied: ReadiedSource?
+    /// The Director desk shows what was readied by voice; the count changes with each one.
+    var voiceStagedID: UUID?
+    var voiceStageCount = 0
+    @ObservationIgnored var voiceHeardStretches: [Int] = []
+    /// No sound from the input for a while.
+    var voiceQuiet = false
     private var tally: TallyBoard { onAir.tally }
 
     init() {
@@ -291,6 +312,7 @@ final class AppModel {
         restartCompanion()
         restartProgramFeed()
         startLearning()
+        restartVoice()
         refreshTimer = Timer.steady(every: 1.0 / 12) { [weak self] in self?.refresh() }
         for c in settings.cameras where c.kind == .network && !c.host.isEmpty && c.streamURL.isEmpty {
             findStream(for: c.id)
@@ -310,6 +332,7 @@ final class AppModel {
         companionServer?.stop()
         relayTunnel?.stop()
         programSource?.stop()
+        voiceInput?.stop()
         // An ATEM key that's still fading gives the panel its next transition back first.
         if let atem = link as? AtemClient {
             let done = DispatchSemaphore(value: 0)
@@ -325,7 +348,7 @@ final class AppModel {
         snapshots = s
         // A third of the refreshes: four comparisons a second.
         programTicks += 1
-        if programTicks % 3 == 0 { tickProgramFeed(); updateRecording() }
+        if programTicks % 3 == 0 { tickProgramFeed(); updateRecording(); tickVoice() }
         let receiving = tally.isReceiving()
         let inputs = receiving ? Set(tally.programInputs) : []
         if inputs != workspaceProgram { workspaceProgram = inputs }
@@ -1010,19 +1033,46 @@ final class AppModel {
     }
 
     /// Read the board again at click time, including after a warning dialog.
-    func takeFromWorkspace(_ choice: WorkspaceTake) {
+    /// `byVoice`: the director chose the transition, so `choice.mix` may differ from the setting.
+    @discardableResult
+    func takeFromWorkspace(_ choice: WorkspaceTake, byVoice: Bool = false) -> Bool {
         let real = tally.isReceiving() ? Set(tally.programInputs) : []
         guard !isSendingSwitcherCommand, switcher.enabled, !autoArmed,
               choice.mode == mode, choice.rehearsal == rehearsal,
-              choice.mix == switcher.smoothTakes, choice.make == switcher.make,
+              byVoice || choice.mix == switcher.smoothTakes, choice.make == switcher.make,
               choice.isAvailable(buttons: switcherButtons,
-                                 program: workspaceOutput.displayed(real: real, rehearsal: rehearsal)) else { return }
+                                 program: workspaceOutput.displayed(real: real, rehearsal: rehearsal)) else { return false }
         guard rehearsal || link != nil else {
             switcherMessage = "Set up the switcher’s address in Setup before taking a shot."
-            return
+            return false
         }
-        guard workspaceOutput.begin(choice, now: ProcessInfo.processInfo.systemUptime, frames: mixFrames) else { return }
-        take(choice.button.source)
+        guard workspaceOutput.begin(choice, now: ProcessInfo.processInfo.systemUptime, frames: mixFrames) else { return false }
+        take(choice.button.source, mix: byVoice ? choice.mix : nil)
+        return true
+    }
+
+    /// Turns automatic switching off because the director took a shot by voice.
+    func disarmForDirector() -> Bool {
+        guard autoArmed else { return false }
+        autoArmed = false
+        autoDirector.reset()
+        record("The director took a shot, so automatic switching is off")
+        return true
+    }
+
+    /// Why a source mustn't go live during the invitation, if it mustn't.
+    func invitationConcern(for source: String) -> String? {
+        guard !isOnProgram(source), let input = RossTalk.inputNumber(source),
+              let camera = settings.cameras.first(where: { $0.switcherInput == input }) else { return nil }
+        if !camera.turns {
+            return settings.mode == .invitation ? "It's the invitation, and a person points \(camera.name). Make sure it isn't showing the congregation." : nil
+        }
+        if let concern = InvitationPrivacy.concern(mode: settings.mode, job: settings.job(for: settings.mode, camera: camera),
+                                                   shots: camera.shots, moves: camera.moves,
+                                                   position: snapshots[camera.id]?.recentPosition ?? snapshots[camera.id]?.position) {
+            return "It's the invitation and \(camera.name) may show the congregation. \(concern)"
+        }
+        return nil
     }
 
     func isOnProgram(_ source: String) -> Bool {
@@ -1044,15 +1094,9 @@ final class AppModel {
     func takeWarning(for source: String) -> String? {
         guard !isOnProgram(source), let input = RossTalk.inputNumber(source),
               let camera = settings.cameras.first(where: { $0.switcherInput == input }) else { return nil }
-        if !camera.turns {
-            // A person points it, so only they know what it shows.
-            return settings.mode == .invitation ? "It's the invitation, and a person points \(camera.name). Make sure it isn't showing the congregation." : nil
-        }
-        if let concern = InvitationPrivacy.concern(mode: settings.mode, job: settings.job(for: settings.mode, camera: camera),
-                                                   shots: camera.shots, moves: camera.moves,
-                                                   position: snapshots[camera.id]?.recentPosition ?? snapshots[camera.id]?.position) {
-            return "It's the invitation and \(camera.name) may show the congregation. \(concern)"
-        }
+        // A person points it, so only they know what it shows.
+        if !camera.turns { return invitationConcern(for: source) }
+        if let concern = invitationConcern(for: source) { return concern }
         guard let snap = snapshots[camera.id], snap.frame != nil else {
             return "Spotter has no fresh preview for \(camera.name). Check the picture on the switcher before taking it live."
         }
@@ -1087,16 +1131,18 @@ final class AppModel {
     }
 
     /// "Show this on the screen": one tap, smooth mix or cut (or runs CC / MEM / AUX).
-    func take(_ source: String) {
+    /// `mix`: a smooth mix (true) or a cut (false), when the director says which; else as set up.
+    func take(_ source: String, mix: Bool? = nil) {
         let s = settings.switcher
         if s.make.runsCommand(source) {
             send([.run(source: source)])
             return
         }
         let frames = mixFrames
+        let smooth = mix ?? s.smoothTakes
         let dissolve = s.modeBasedTransitions && (settings.mode == .worship || settings.mode == .prayer)
-        sendTake(.take(source: source, mix: s.smoothTakes ? .init(frames: frames, dissolve: dissolve) : nil),
-                 input: s.make.tallyNumber(source), mixFrames: s.smoothTakes ? frames : nil)
+        sendTake(.take(source: source, mix: smooth ? .init(frames: frames, dissolve: dissolve) : nil),
+                 input: s.make.tallyNumber(source), mixFrames: smooth ? frames : nil)
     }
 
     /// How long a smooth mix takes in this part of the service.

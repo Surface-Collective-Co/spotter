@@ -142,6 +142,7 @@ extension AppModel {
                              coaching: latestLearn?.outcome?.report.coaching))
             .withFixLyrics(fixLyricsTitle, warning: lyricsWarning)
             .withRecording(companionRecording)
+            .withDirector(directorLine)
     }
 
     private func perform(_ action: CompanionAction) -> HTTPResponse {

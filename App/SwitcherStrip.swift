@@ -16,6 +16,7 @@ struct SwitcherStrip: View {
                     .lineLimit(1)
                 AutoSwitchControl()
                 Spacer(minLength: 8)
+                DirectorVoiceLine()
                 if let msg = model.lyricsWarning {
                     Label(msg, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Palette.accent)
                         .lineLimit(1).help(msg)
@@ -237,6 +238,24 @@ struct SwitcherOverlays: View {
             Button("Fade to black", role: .destructive) { model.fadeToBlack() }
         } message: {
             Text("Press the button again to fade back in.")
+        }
+    }
+}
+
+
+/// What Spotter last heard the director call, and what it did. Shown while it's listening.
+struct DirectorVoiceLine: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.voice.mode != .off, let line = model.directorLine {
+            let problem = model.voiceTrouble
+            Label(line,
+                  systemImage: problem != nil ? "exclamationmark.triangle.fill" : model.voiceListening ? "waveform" : "waveform.slash")
+                .font(.callout)
+                .foregroundStyle(problem != nil ? Palette.accent : .secondary)
+                .lineLimit(1)
+                .help(line)
         }
     }
 }

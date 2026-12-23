@@ -31,6 +31,9 @@ targets:
         LSMinimumSystemVersion: "14.0"
         NSCameraUsageDescription: Spotter uses this Mac's camera only for the practice camera, so you can try following at home.
         NSLocalNetworkUsageDescription: Spotter talks to the church's PTZ cameras and video switcher on the local network.
+        # Following the director's calls on comms (Setup → Director's voice).
+        NSMicrophoneUsageDescription: Spotter listens to the director's comms (a bodypack plugged into this Mac) to follow calls like “ready two” and “take two”. The sound stays on this Mac and is never recorded.
+        NSSpeechRecognitionUsageDescription: Spotter turns the director's calls into words on this Mac, so it can follow them. Nothing is sent away or saved.
         NSHumanReadableCopyright: ""
         # Canon cameras are controlled over plain web requests on the church's own network.
         NSAppTransportSecurity:
@@ -47,7 +50,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.surfacecollective.spotter
         PRODUCT_NAME: Spotter
-        MARKETING_VERSION: "0.24.0"
+        MARKETING_VERSION: "0.25.0"
         CURRENT_PROJECT_VERSION: 3
         SWIFT_VERSION: "5.0"
         SPOTTER_FEED_URL: ""

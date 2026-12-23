@@ -113,6 +113,7 @@ public enum PhonePage {
       </section>
       <section id="switcher" class="hidden">
         <h2>On the screen</h2>
+        <div id="voiceMsg" class="msg hidden"></div>
         <div id="sources" class="grid"></div>
         <div class="row" style="margin-top:8px">
           <button id="mixBtn">Mix to next</button>
@@ -281,6 +282,7 @@ public enum PhonePage {
           $("fixRow").classList.toggle("hidden", !s.fixLyrics);
           $("fixBtn").textContent = s.fixLyrics || "";
           $("fixBtn").onclick = () => act({ action: "fixLyrics" });
+          const voice = $("voiceMsg"); voice.textContent = s.director ? "🎙 " + s.director : ""; voice.classList.toggle("hidden", !s.director);
           const warn = $("lyricsMsg"); warn.textContent = s.lyricsWarning || ""; warn.classList.toggle("hidden", !s.lyricsWarning);
           const msg = $("switcherMsg"); msg.textContent = s.switcherMessage || ""; msg.classList.toggle("hidden", !s.switcherMessage);
         }

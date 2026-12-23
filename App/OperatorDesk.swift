@@ -94,6 +94,10 @@ struct OperatorDesk: View {
                 staged = inputs.first { RossTalk.inputNumber($0.source) == previous }
             }
             .onChange(of: model.rehearsal) { staged = nil }
+            // The director readied a source by voice (or took one, which clears it).
+            .onChange(of: model.voiceStageCount) {
+                staged = model.voiceStagedID.flatMap { id in inputs.first { $0.id == id } }
+            }
             .onChange(of: inputs) { staged = nil }
             .onChange(of: model.deskProgram) {
                 if staged == live || (!model.rehearsal && !model.tallyIsReceiving) { staged = nil }
@@ -133,6 +137,7 @@ struct OperatorDesk: View {
                 }.fixedSize().help("Movement, saved shots, picture and following")
             }
             Spacer(minLength: 0)
+            DirectorVoiceLine()
             if model.switcher.enabled {
                 ScrollView(.horizontal) {
                     HStack(spacing: 12) {

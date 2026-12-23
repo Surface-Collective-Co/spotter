@@ -525,6 +525,8 @@ public struct SpotterSettings: Codable, Equatable, Sendable {
     public var factoryPasswordCameras: Set<String> = []
     /// Switcher preferences and per-mode cadence learned from operators.
     public var directorPreferences: LearnedDirectorConfig?
+    /// Listening to the director's calls on comms.
+    public var voice: VoiceConfig = VoiceConfig()
 
     public init(cameras: [CameraConfig], jobs: [String: [String: CameraJob]] = [:],
                 switcher: SwitcherConfig = SwitcherConfig(), mode: ServiceMode = .manual) {
@@ -722,7 +724,7 @@ extension RemoteControlConfig {
 extension SpotterSettings {
     enum CodingKeys: String, CodingKey {
         case cameras, jobs, switcher, mode, recoveryShots, cues, worshipHoldSeconds, proPresenterAddress, cueSync, remoteControl
-        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras, recording, directorPreferences
+        case companion, ai, programFeed, followFraming, learn, discovery, factoryPasswordCameras, recording, directorPreferences, voice
     }
 
     public init(from decoder: Decoder) throws {
@@ -746,6 +748,7 @@ extension SpotterSettings {
         recording = (try? c.decodeIfPresent(RecordingConfig.self, forKey: .recording)) ?? RecordingConfig()
         factoryPasswordCameras = (try? c.decodeIfPresent(Set<String>.self, forKey: .factoryPasswordCameras)) ?? []
         directorPreferences = try? c.decodeIfPresent(LearnedDirectorConfig.self, forKey: .directorPreferences)
+        voice = (try? c.decodeIfPresent(VoiceConfig.self, forKey: .voice)) ?? VoiceConfig()
     }
 }
 

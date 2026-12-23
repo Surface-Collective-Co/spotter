@@ -12,6 +12,7 @@ struct SetupView: View {
             RoomSetup().tabItem { Label("Room", systemImage: "map") }.tag("Room")
             SwitcherSetup().tabItem { Label("Switcher", systemImage: "rectangle.split.3x1") }.tag("Switcher")
             RecordingSetup().tabItem { Label("Recording", systemImage: "record.circle") }.tag("Recording")
+            VoiceSetup().tabItem { Label("Director's voice", systemImage: "waveform") }.tag("Voice")
             AutomationSetup().tabItem { Label("Automation", systemImage: "bolt.horizontal") }.tag("Automation")
             PhoneSetup().tabItem { Label("Phone", systemImage: "iphone") }.tag("Phone")
             HelpPage().tabItem { Label("Help", systemImage: "questionmark.circle") }.tag("Help")

@@ -12,6 +12,7 @@ for church volunteers.
   (`Ross/`), ATEM protocol, state and connection (`Atem/`), HyperDecks, Web Presenter and recording warnings (`Recording/`), RTSP client, RTP depacketizer, VideoToolbox decoder (`Video/`), Vision detector
   (`Vision/`), tracker + framing controller (`Tracking/`), per-camera brain and operator
   (`Director/`), settings (`Settings/`), practice camera + pretend cameras, ATEM, HyperDeck and Web Presenter (`Practice/`),
+  following the director's spoken calls (`Voice/`),
   color, brightness, focus, saved looks and matching cameras (`Picture/`),
   phone companion web server, page, pairing and relay tunnel (`Companion/`), learn mode: recording, shot
   reading, judging operators' choices, shot styles, reports, adopting and undoing (`Learn/`), Claude connector:
@@ -38,10 +39,13 @@ for church volunteers.
 - Recording and streaming: only a person starts or stops them, never Spotter itself; stopping and going live ask first. Never read,
   show or commit an ATEM's stream key (`SRSU` after byte 64) or a Web Presenter's
   (`EncoderReader.kept` lists the only values kept). Nobody has tried a HyperDeck or Web Presenter for real yet.
+- Director's voice: comms sound is turned into words on the Mac only, never recorded, saved, logged or sent (get_spotter
+  shows the last call, not what was heard). Calls act only through the app's own paths; camera moves by voice follow
+  `VoiceSafety`, and by Claude's `try_call` also `MoveSafety`. Nobody has tried it on real comms yet.
 - `docs/compatibility.md` lists every model and whether it's been tested on a real one (README has the short
   version). Update both when support is added or someone reports back; never tick a check without a report or a record of it on real gear.
-  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, `switcher-report.yml` the ATEM ones `recorder-report.yml` the HyperDeck ones and `streaming-report.yml` the Web Presenter ones: change them together. A new
-  camera feature gets a new check. Reports arrive as issues labelled `camera report`, `switcher report`, `recorder report` or `streaming report`; close them once the table is updated.
+  `.github/ISSUE_TEMPLATE/camera-report.yml` asks the same numbered checks, `switcher-report.yml` the ATEM ones `recorder-report.yml` the HyperDeck ones, `streaming-report.yml` the Web Presenter ones and `voice-report.yml` the director's voice ones: change them together. A new
+  camera feature gets a new check. Reports arrive as issues labelled `camera report`, `switcher report`, `recorder report`, `streaming report` or `voice report`; close them once the table is updated.
 - Branches `feat/<slug>` / `fix/<slug>`; squash-merge pull requests.
 - License: PolyForm Noncommercial, so nobody else may sell Spotter. Don't call it "open source" (say
   "free for churches" or "source available"), and don't add code whose license conflicts (GPL, AGPL).

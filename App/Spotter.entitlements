@@ -5,6 +5,9 @@
 	<!-- The practice camera uses this Mac's own camera. -->
 	<key>com.apple.security.device.camera</key>
 	<true/>
+	<!-- Listening to the director's comms through a sound input. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
 	<!-- The program feed loads Blackmagic's DeckLink driver (signed by Blackmagic, not us), like ProPresenter and OBS do. -->
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
